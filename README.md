@@ -12,4 +12,6 @@ Each feature can be designed and tested with local sample data before a backend 
 
 ## Status
 
-The project is in the design stage. This repository contains the [agent instructions](AGENTS.md) and project scope. There is no runnable client yet.
+Nebula is in the design stage. There is no runnable client yet.
+
+[Project overview](./OVERVIEW.md) · [Agent instructions](./AGENTS.md)
