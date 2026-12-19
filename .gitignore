@@ -1,0 +1,15 @@
+# Local dependencies and build output
+node_modules/
+dist/
+out/
+coverage/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# OS metadata and logs
+.DS_Store
+Thumbs.db
+*.log
