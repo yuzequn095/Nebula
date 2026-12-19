@@ -4,6 +4,7 @@
 
 - [README](./README.md) — Purpose, scope, and current status.
 - [Agent Instructions](./AGENTS.md) — Engineering and verification principles.
+- [Desktop Design](./design/design-overview.md) — Desktop structure, appearance, and icon guidance.
 
 ## Project Memory
 

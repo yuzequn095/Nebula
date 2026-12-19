@@ -1,0 +1,486 @@
+.feature {
+  display: grid;
+  grid-template-columns: var(--context-width) minmax(0, 1fr) var(--detail-width);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  background: var(--workspace);
+}
+
+.withoutDetails {
+  grid-template-columns: var(--context-width) minmax(0, 1fr);
+}
+
+.contextPanel,
+.detailPanel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.contextPanel {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px;
+  border-right: 1px solid var(--line);
+}
+
+.newButton {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 3px 10px rgba(25, 24, 21, 0.03);
+  font-weight: 600;
+  text-align: left;
+}
+
+.sessionScroll {
+  min-height: 0;
+  margin-top: 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.sessionScroll h2 {
+  margin: 16px 9px 7px;
+  color: var(--muted);
+  font-family: var(--title-font);
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.sessionScroll section:first-child h2 {
+  margin-top: 0;
+}
+
+.sessionList {
+  display: grid;
+  gap: 3px;
+}
+
+.session {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 8px;
+  color: var(--text);
+  background: transparent;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.session:hover,
+.session.selected {
+  background: var(--surface);
+}
+
+.session.selected {
+  box-shadow: inset 2px 0 0 var(--accent), 0 1px 0 var(--line);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+.dot.active {
+  background: #d16f45;
+}
+
+.dot.waiting {
+  background: #d0a455;
+}
+
+.dot.done {
+  background: var(--accent);
+}
+
+.sessionCopy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.sessionCopy strong,
+.sessionCopy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionCopy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sessionCopy small,
+.session time {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.mainPane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 42px clamp(28px, 5vw, 72px) 28px;
+  overflow: hidden;
+  background-color: var(--workspace);
+  background-image: var(--grain);
+}
+
+.mainPane::before {
+  position: absolute;
+  inset: 0;
+  background: var(--workspace);
+  opacity: 0.72;
+  content: '';
+}
+
+.welcome,
+.conversation,
+.composer {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome {
+  width: min(100%, var(--reading-width));
+  margin: auto;
+  padding-bottom: 132px;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+
+.titleLine span {
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+}
+
+.welcome h1,
+.conversationHeader h1 {
+  margin: 10px 0 8px;
+  font-family: var(--title-font);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:global(:root[data-theme='dark']) .welcome h1,
+:global(:root[data-theme='dark']) .conversationHeader h1 {
+  font-weight: 500;
+}
+
+.welcome > p {
+  margin: 0 0 24px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.quickGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quickGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 15px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 6px 18px rgba(24, 22, 18, 0.035);
+  text-align: left;
+}
+
+.quickGrid button:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: min(100%, var(--reading-width));
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.conversationHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 8px;
+}
+
+.iconButton:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.messages {
+  min-height: 0;
+  padding: 24px 0 174px;
+  overflow: auto;
+}
+
+.messages article {
+  margin-bottom: 22px;
+}
+
+.messages article > span {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 11px;
+}
+
+.messages p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.userMessage {
+  max-width: 80%;
+  margin-left: auto;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px 14px 4px 14px;
+}
+
+.assistantMessage {
+  max-width: 90%;
+}
+
+.composer {
+  position: absolute;
+  right: clamp(28px, 5vw, 72px);
+  bottom: 28px;
+  left: clamp(28px, 5vw, 72px);
+  width: min(calc(100% - clamp(56px, 10vw, 144px)), var(--reading-width));
+  margin: 0 auto;
+  padding: 14px 14px 11px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 2px 4px;
+  resize: none;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  line-height: 1.5;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+}
+
+.composerFooter button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: 50%;
+  opacity: 0.48;
+}
+
+.detailPanel {
+  padding: 26px 20px;
+  border-left: 1px solid var(--line);
+  overflow: auto;
+}
+
+.detailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailHeader h2 {
+  margin: 7px 0 0;
+  font-size: 16px;
+}
+
+.progressLabel {
+  margin: 30px 0 10px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 11px;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.progress span {
+  height: 3px;
+  background: var(--line-strong);
+  border-radius: 3px;
+}
+
+.progress .complete {
+  background: var(--accent);
+}
+
+.subtasks {
+  padding: 0;
+  margin: 26px 0 0;
+  list-style: none;
+}
+
+.subtasks li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.subtasks div {
+  display: grid;
+  gap: 6px;
+}
+
+.subtasks div span,
+.subtasks small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 1150px) {
+  .feature {
+    grid-template-columns: var(--context-width) minmax(0, 1fr);
+  }
+
+  .detailPanel {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .feature,
+  .withoutDetails {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .mainPane {
+    padding-right: 28px;
+    padding-left: 28px;
+  }
+
+  .composer {
+    right: 28px;
+    left: 28px;
+    width: calc(100% - 56px);
+  }
+
+  .quickGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .feature,
+  .withoutDetails {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+
+  .newButton {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .newButton span,
+  .sessionScroll h2,
+  .sessionCopy,
+  .session time {
+    display: none;
+  }
+
+  .session {
+    display: grid;
+    place-items: center;
+    grid-template-columns: 1fr;
+    min-height: 42px;
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    margin: 0;
+  }
+}

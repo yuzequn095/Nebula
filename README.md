@@ -12,6 +12,15 @@ Each feature can be designed and tested with local sample data before a backend 
 
 ## Status
 
-Nebula is in the design stage. There is no runnable client yet.
+Nebula has a runnable desktop shell with offline sample data for Chat, Agent, and Appearance settings. Model calls, task execution, and file operations are not connected.
+
+Node.js 22.12 or newer is required.
+
+```sh
+npm ci
+npm run dev
+```
+
+Use `npm run typecheck` and `npm test` for checks, `npm run build` for production bundles, and `npm run pack` for an unpacked app for the current platform.
 
 [Project overview](./OVERVIEW.md) · [Agent instructions](./AGENTS.md)
