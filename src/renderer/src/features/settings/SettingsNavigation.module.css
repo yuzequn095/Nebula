@@ -1,0 +1,58 @@
+.contextPanel {
+  min-width: 0;
+  padding: 18px 10px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+
+.contextTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.categories {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+}
+
+.categories button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 10px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.categories button:disabled {
+  opacity: 0.62;
+}
+
+.categories button.active {
+  color: var(--text);
+  background: var(--surface);
+  box-shadow: inset 2px 0 0 var(--accent), 0 1px 0 var(--line);
+  opacity: 1;
+}
+
+@media (max-width: 760px) {
+  .contextTitle {
+    justify-content: center;
+  }
+
+  .contextTitle strong,
+  .categories button span {
+    display: none;
+  }
+
+  .categories button {
+    justify-content: center;
+  }
+}

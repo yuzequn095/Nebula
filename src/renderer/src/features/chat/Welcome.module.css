@@ -1,0 +1,68 @@
+.welcome {
+  position: relative;
+  z-index: 1;
+}
+
+.welcome {
+  width: min(100%, var(--reading-width));
+  margin: auto;
+  padding-bottom: 132px;
+}
+
+.titleLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+}
+
+.titleLine span {
+  width: 24px;
+  height: 1px;
+  background: currentColor;
+}
+
+.welcome h1 {
+  margin: 10px 0 8px;
+  font-family: var(--title-font);
+  font-size: 22px;
+  font-weight: var(--chat-title-weight);
+  letter-spacing: -0.02em;
+}
+
+.welcome > p {
+  margin: 0 0 24px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.quickGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quickGrid button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 15px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 6px 18px rgba(24, 22, 18, 0.035);
+  text-align: left;
+}
+
+.quickGrid button:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 900px) {
+  .quickGrid {
+    grid-template-columns: 1fr;
+  }
+}

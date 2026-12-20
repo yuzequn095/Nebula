@@ -1,0 +1,75 @@
+.section {
+  margin-top: 18px;
+}
+
+.section h2 {
+  margin: 0 9px 7px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.itemList {
+  display: grid;
+  gap: 3px;
+}
+
+.itemList button {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 9px;
+  color: var(--text);
+  background: transparent;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.itemList button:hover,
+.itemList button.selected {
+  background: var(--surface);
+}
+
+.itemList button.selected {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.itemList button span {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.itemList strong,
+.itemList small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemList strong {
+  font-size: 13px;
+}
+
+.itemList small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .section h2,
+  .itemList button span {
+    display: none;
+  }
+
+  .itemList button {
+    place-items: center;
+    grid-template-columns: 1fr;
+    min-height: 42px;
+  }
+}

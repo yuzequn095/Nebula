@@ -1,0 +1,90 @@
+.detailPanel {
+  padding: 26px 20px;
+  overflow: auto;
+}
+
+.detailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailHeader h2 {
+  margin: 7px 0 0;
+  font-size: 16px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 8px;
+}
+
+.iconButton:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.progressLabel {
+  margin: 30px 0 10px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 11px;
+}
+
+.progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+
+.progress span {
+  height: 3px;
+  background: var(--line-strong);
+  border-radius: 3px;
+}
+
+.progress .complete {
+  background: var(--accent);
+}
+
+.subtasks {
+  padding: 0;
+  margin: 26px 0 0;
+  list-style: none;
+}
+
+.subtasks li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.subtasks div {
+  display: grid;
+  gap: 6px;
+}
+
+.subtasks div span,
+.subtasks small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}

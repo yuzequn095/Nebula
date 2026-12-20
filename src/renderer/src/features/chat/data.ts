@@ -1,14 +1,6 @@
-export type ChatSession = {
-  id: string
-  title: string
-  preview: string
-  time: string
-  tone: 'neutral' | 'active' | 'waiting' | 'done'
-  hasDetails?: boolean
-  messages: Array<{ author: 'You' | 'Noema'; body: string }>
-}
+import type { ChatGroup } from './types'
 
-export const chatGroups: Array<{ label: string; sessions: ChatSession[] }> = [
+export const chatGroups: readonly ChatGroup[] = [
   {
     label: 'Today',
     sessions: [
@@ -18,7 +10,15 @@ export const chatGroups: Array<{ label: string; sessions: ChatSession[] }> = [
         preview: '35 of 40 queries matched',
         time: 'now',
         tone: 'active',
-        hasDetails: true,
+        details: {
+          category: 'Experiment',
+          title: 'Retrieval baseline',
+          subtasks: [
+            { name: 'Evaluator', description: 'Scored 40 queries', status: 'done' },
+            { name: 'Profiler', description: 'Checked median latency', status: 'done' },
+            { name: 'Reviewer', description: 'Inspecting the five misses', status: 'working' }
+          ]
+        },
         messages: [
           { author: 'You', body: '这三组实验，下一轮用哪种检索方法作为基线？' },
           {

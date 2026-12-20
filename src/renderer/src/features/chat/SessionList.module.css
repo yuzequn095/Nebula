@@ -1,0 +1,139 @@
+.contextPanel {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px;
+}
+
+.newButton {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: 0 3px 10px rgba(25, 24, 21, 0.03);
+  font-weight: 600;
+  text-align: left;
+}
+
+.sessionScroll {
+  min-height: 0;
+  margin-top: 16px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.sessionScroll h2 {
+  margin: 16px 9px 7px;
+  color: var(--muted);
+  font-family: var(--title-font);
+  font-size: 13px;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.sessionScroll section:first-child h2 {
+  margin-top: 0;
+}
+
+.sessionList {
+  display: grid;
+  gap: 3px;
+}
+
+.session {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  width: 100%;
+  padding: 10px 8px;
+  color: var(--text);
+  background: transparent;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.session:hover,
+.session.selected {
+  background: var(--surface);
+}
+
+.session.selected {
+  box-shadow: inset 2px 0 0 var(--accent), 0 1px 0 var(--line);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+.dot.active {
+  background: var(--status-active);
+}
+
+.dot.waiting {
+  background: var(--status-waiting);
+}
+
+.dot.done {
+  background: var(--accent);
+}
+
+.sessionCopy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.sessionCopy strong,
+.sessionCopy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionCopy strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sessionCopy small,
+.session time {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+@media (max-width: 760px) {
+  .newButton {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .newButton span,
+  .sessionScroll h2,
+  .sessionCopy,
+  .session time {
+    display: none;
+  }
+
+  .session {
+    display: grid;
+    place-items: center;
+    grid-template-columns: 1fr;
+    min-height: 42px;
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    margin: 0;
+  }
+}

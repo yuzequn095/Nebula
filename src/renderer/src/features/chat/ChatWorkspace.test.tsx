@@ -1,0 +1,37 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, it } from 'vitest'
+import { ChatWorkspace } from './index'
+
+it('opens and closes details while keeping the session selected', async () => {
+  const user = userEvent.setup()
+  render(<ChatWorkspace />)
+
+  await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
+  await user.click(screen.getByRole('button', { name: 'Open details' }))
+  expect(screen.getByLabelText('Subtask details')).toBeInTheDocument()
+
+  await user.click(screen.getAllByRole('button', { name: 'Close details' })[0])
+  expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Retrieval baseline' })).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: 'Open details' }))
+  await user.click(screen.getByRole('button', { name: /Compare prompts/ }))
+  expect(screen.queryByRole('button', { name: /details/i })).not.toBeInTheDocument()
+  expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(screen.getByRole('heading', { name: 'Ask a model anything' })).toBeVisible()
+  expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
+})
+
+it('fills an editable draft when a welcome shortcut is selected', async () => {
+  const user = userEvent.setup()
+  render(<ChatWorkspace />)
+
+  await user.click(screen.getByRole('button', { name: 'Summarize a paper' }))
+  const draft = screen.getByRole('textbox', { name: 'Message draft' })
+  expect(draft).toHaveValue('Summarize a paper')
+  await user.type(draft, ' in English')
+  expect(draft).toHaveValue('Summarize a paper in English')
+})

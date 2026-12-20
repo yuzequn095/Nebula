@@ -1,0 +1,54 @@
+.section {
+  margin-top: 46px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 17px;
+}
+
+.sectionHeading h2 {
+  margin: 0 0 5px;
+  font-family: var(--title-font);
+  font-size: 16px;
+}
+
+.sectionHeading p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.systemBadge {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  font-family: var(--mono-font);
+  font-size: 10px;
+}
+
+.iconNote {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.iconNote svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.iconNote p {
+  margin: 0;
+  line-height: 1.55;
+}

@@ -1,0 +1,60 @@
+.composer {
+  position: absolute;
+  z-index: 1;
+  right: clamp(28px, 5vw, 72px);
+  bottom: 28px;
+  left: clamp(28px, 5vw, 72px);
+  width: min(calc(100% - clamp(56px, 10vw, 144px)), var(--reading-width));
+  margin: 0 auto;
+  padding: 14px 14px 11px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+
+.composer textarea {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 2px 4px;
+  resize: none;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  line-height: 1.5;
+}
+
+.composer textarea::placeholder {
+  color: var(--muted);
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+}
+
+.composerFooter button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: 50%;
+  opacity: 0.48;
+}
+
+@media (max-width: 900px) {
+  .composer {
+    right: 28px;
+    left: 28px;
+    width: calc(100% - 56px);
+  }
+}

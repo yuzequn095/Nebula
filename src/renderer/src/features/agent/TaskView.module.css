@@ -1,0 +1,102 @@
+.emptyState,
+.taskCard {
+  position: relative;
+  z-index: 1;
+  width: min(100%, var(--reading-width));
+}
+
+.emptyState {
+  text-align: center;
+}
+
+.emptyState svg {
+  color: var(--accent);
+}
+
+.emptyState h1,
+.taskCard h1 {
+  margin: 12px 0 8px;
+  font-family: var(--title-font);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.emptyState p,
+.lead {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.taskCard header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 8px;
+}
+
+.iconButton:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.plan {
+  margin-top: 28px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.plan h2 {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+.plan ul {
+  display: grid;
+  gap: 15px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.plan li svg {
+  color: var(--accent);
+}
+
+.notice {
+  margin-top: 20px;
+  padding: 13px 15px;
+  color: var(--muted);
+  background: var(--accent-soft);
+  border-radius: 10px;
+  font-size: 12px;
+}
