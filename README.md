@@ -23,4 +23,9 @@ npm run dev
 
 Use `npm run typecheck` and `npm test` for checks, `npm run build` for production bundles, and `npm run pack` for an unpacked app for the current platform.
 
-[Project overview](./OVERVIEW.md) · [Agent instructions](./AGENTS.md)
+## Project references
+
+- [Desktop design](./design/design-overview.md) — Layout, typography, and app icons.
+- [Agent instructions](./AGENTS.md) — Development and verification principles.
+
+Keep design decisions and their rationale in the relevant design documents. Link to source code and assets where they live.
