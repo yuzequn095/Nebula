@@ -16,8 +16,7 @@ it('renders a supplied session group and keeps New available when the list is em
           title: 'Sample session',
           preview: 'Sample preview',
           time: '1d',
-          tone: 'done',
-          messages: []
+          tone: 'done'
         }]
       }]}
       selectedId="sample"
@@ -33,5 +32,7 @@ it('renders a supplied session group and keeps New available when the list is em
   rerender(<SessionList groups={[]} selectedId={null} onSelect={onSelect} onNew={onNew} />)
   expect(screen.queryByRole('button', { name: /Sample session/ })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(onNew).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
   expect(onNew).toHaveBeenCalledOnce()
 })

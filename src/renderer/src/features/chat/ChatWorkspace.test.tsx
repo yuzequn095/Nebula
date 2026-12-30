@@ -2,16 +2,18 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { ChatWorkspace } from './index'
-import type { ChatGroup } from './types'
+import type { ChatSession } from './types'
 
-const groups: ChatGroup[] = [{
-  label: 'Today',
-  sessions: ['Retrieval baseline', 'Compare prompts'].map((title, index) => ({
-    id: String(index), title, preview: title, time: 'now', tone: 'neutral',
-    messages: [{ author: 'You', body: title }],
-    details: index === 0 ? { category: 'Experiment', title, subtasks: [] } : undefined
-  }))
-}]
+const sessions: ChatSession[] = ['Retrieval baseline', 'Compare prompts'].map((title, index) => ({
+  id: String(index), updatedAt: 100, draft: '', model: null, requestId: null,
+  messages: [{ id: 'first', role: 'user', content: title }],
+  details: index === 0 ? { category: 'Experiment', title, subtasks: [] } : undefined
+}))
+
+async function createChat(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
+}
 
 it('starts with New conversation and no sessions or date headings', () => {
   render(<ChatWorkspace />)
@@ -22,7 +24,7 @@ it('starts with New conversation and no sessions or date headings', () => {
 
 it('shows the welcome heading and draft starters only outside a conversation', async () => {
   const user = userEvent.setup()
-  render(<ChatWorkspace groups={groups} />)
+  render(<ChatWorkspace sessions={sessions} />)
 
   const welcome = () => screen.getByRole('heading', { level: 1, name: 'Ask a model anything' })
   const starters = () => screen.queryByLabelText('Draft starters')
@@ -32,14 +34,14 @@ it('shows the welcome heading and draft starters only outside a conversation', a
   await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
   expect(screen.queryByRole('heading', { name: 'Ask a model anything' })).toBeNull()
   expect(starters()).toBeNull()
-  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  await createChat(user)
   expect(welcome()).toBeVisible()
   expect(starters()).toBeVisible()
 })
 
 it('opens and closes details while keeping the session selected', async () => {
   const user = userEvent.setup()
-  render(<ChatWorkspace groups={groups} />)
+  render(<ChatWorkspace sessions={sessions} />)
 
   await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
   await user.click(screen.getByRole('button', { name: 'Open details' }))
@@ -54,7 +56,9 @@ it('opens and closes details while keeping the session selected', async () => {
   expect(screen.queryByRole('button', { name: /details/i })).not.toBeInTheDocument()
   expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
 
-  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
+  await user.click(screen.getByRole('button', { name: 'Open details' }))
+  await createChat(user)
   expect(screen.getByRole('heading', { name: 'Ask a model anything' })).toBeVisible()
   expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
 })
@@ -68,4 +72,18 @@ it('fills an editable draft when a welcome shortcut is selected', async () => {
   expect(draft).toHaveValue('Summarize a paper')
   await user.type(draft, ' in English')
   expect(draft).toHaveValue('Summarize a paper in English')
+
+  await createChat(user)
+  expect(draft).toHaveFocus()
+  expect(draft).toHaveValue('Summarize a paper in English')
+  await createChat(user)
+  expect(draft).toHaveValue('')
+  const rows = screen.getAllByRole('button', { name: 'New chat' })
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toHaveAttribute('aria-pressed', 'true')
+  await user.type(draft, '第二个')
+  await user.click(rows[1])
+  expect(draft).toHaveValue('Summarize a paper in English')
+  await user.click(rows[0])
+  expect(draft).toHaveValue('第二个')
 })

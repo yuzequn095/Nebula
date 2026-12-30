@@ -1,4 +1,5 @@
 import { PanelRight } from 'lucide-react'
+import { sessionTitle } from './sessions'
 import type { ChatSession } from './types'
 import styles from './Conversation.module.css'
 
@@ -13,8 +14,8 @@ export function Conversation({ session, detailsOpen, onToggleDetails }: Props) {
     <div className={styles.conversation}>
       <header className={styles.conversationHeader}>
         <div>
-          <span className={styles.eyebrow}>Chat · local sample</span>
-          <h1>{session.title}</h1>
+          <span className={styles.eyebrow}>Chat</span>
+          <h1>{sessionTitle(session)}</h1>
         </div>
         {session.details && (
           <button
@@ -28,10 +29,10 @@ export function Conversation({ session, detailsOpen, onToggleDetails }: Props) {
         )}
       </header>
       <div className={styles.messages}>
-        {session.messages.map((message, index) => (
-          <article className={message.author === 'You' ? styles.userMessage : styles.assistantMessage} key={`${message.author}-${index}`}>
-            <span>{message.author}</span>
-            <p>{message.body}</p>
+        {session.messages.map(message => (
+          <article className={message.role === 'user' ? styles.userMessage : styles.assistantMessage} key={message.id}>
+            <span>{message.role === 'user' ? 'You' : message.modelName}</span>
+            <p>{message.content}</p>
           </article>
         ))}
       </div>

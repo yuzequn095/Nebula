@@ -17,11 +17,12 @@ describe('Nebula desktop shell', () => {
     expect(screen.getByRole('heading', { name: 'No tasks yet' })).toBeVisible()
   })
 
-  it('keeps the welcome draft while switching workspaces', async () => {
+  it('keeps the selected session and draft while switching workspaces', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByRole('button', { name: 'New conversation' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'New conversation' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
     const draft = screen.getByRole('textbox', { name: 'Message draft' })
     await user.type(draft, 'Keep this draft')
 
@@ -31,6 +32,7 @@ describe('Nebula desktop shell', () => {
     await user.click(screen.getByRole('button', { name: 'Chat' }))
 
     expect(screen.getByRole('heading', { name: 'Ask a model anything' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'New chat', pressed: true })).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Message draft' })).toHaveValue('Keep this draft')
   })
 })
