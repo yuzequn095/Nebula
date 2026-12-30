@@ -32,7 +32,7 @@ $env:NEBULA_PYTHON = py -3.10 -c "import sys; print(sys.executable)"
 npm run dev
 ```
 
-Choose **New conversation → Chat**, then **Select model → Qwen → Qwen3-1.7B**. Enter sends and Shift+Enter adds a line. The picker reads registrations offline. Each send calls Daedalus once with that chat’s completed turns and the new message. Only one request runs at a time and replies appear as non-streaming text. Chats, drafts and model choices stay in window memory and clear on reload or restart.
+Choose **New → Chat** (Ctrl+N or ⌘N opens the menu), then **Select model → Qwen → Qwen3-1.7B**. Enter sends and Shift+Enter adds a line. The picker reads registrations offline. Each send calls Daedalus once with that chat’s completed turns and the new message. Only one request runs at a time and replies appear as non-streaming text. Chats, drafts and model choices stay in window memory and clear on reload or restart.
 
 ## Project references
 

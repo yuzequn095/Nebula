@@ -13,13 +13,31 @@
 }
 
 .newButton {
-  min-height: 42px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 13px 0 11px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 11px;
-  box-shadow: 0 3px 10px rgba(25, 24, 21, 0.03);
-  font-weight: 600;
+  border-radius: 9px;
+  box-shadow: 0 2px 4px var(--line);
+  font-weight: 500;
+}
+
+.newButton kbd {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--body-font);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.newButton::after {
+  content: '';
+  border-top: 5px solid currentColor;
+  border-inline: 3px solid transparent;
+}
+
+.newButton[aria-expanded='true']::after {
+  transform: rotate(180deg);
 }
 
 .newButton:hover,
@@ -42,7 +60,7 @@
 }
 
 .menu button {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 9px;
   background: transparent;
   border-radius: 7px;
@@ -59,7 +77,8 @@
     padding: 0;
   }
 
-  .newButton span {
+  .newButton span,
+  .newButton kbd {
     display: none;
   }
 }
