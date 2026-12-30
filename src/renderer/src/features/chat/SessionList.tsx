@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { MessageSquare } from 'lucide-react'
+import { ChatIcon } from './ChatIcon'
 import { NewConversationMenu } from './NewConversationMenu'
 import { WorkspaceContext } from '../../layouts/WorkspaceLayout'
 import type { ChatGroup } from './types'
@@ -36,7 +36,7 @@ export function SessionList({ groups, selectedId, onSelect, onNew }: Props) {
                   aria-pressed={selectedId === session.id}
                   onClick={() => onSelect(session.id)}
                 >
-                  <MessageSquare size={16} aria-hidden="true" />
+                  <ChatIcon size={16} aria-hidden="true" />
                   <strong>{session.title}</strong>
                   <time>{session.time}</time>
                   {session.preview && <small>{session.preview}</small>}
