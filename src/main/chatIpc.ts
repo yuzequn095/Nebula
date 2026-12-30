@@ -50,7 +50,7 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatMod
 
 export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
   const windows = new Map<WebContents, { url: string; controller: AbortController }>()
-  const running = new Set<'models' | 'send'>()
+  const running = new Map<'models' | 'send', AbortSignal>()
 
   async function invoke(event: IpcMainInvokeEvent, op: 'models' | 'send', args: unknown[]) {
     const owner = windows.get(event.sender)
@@ -68,13 +68,14 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
     }
 
     if (running.has(op)) return { ok: false, error: 'busy' }
-    running.add(op)
+    const { signal } = owner.controller
+    running.set(op, signal)
     try {
-      return parseResult(op, await runChatProcess(script, request, owner.controller.signal))
+      return parseResult(op, await runChatProcess(script, request, signal))
     } catch {
       return bridgeError
     } finally {
-      running.delete(op)
+      if (running.get(op) === signal) running.delete(op)
     }
   }
 
@@ -82,11 +83,28 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
   ipc.handle('chat:send', (event, ...args) => invoke(event, 'send', args))
 
   return function trustWindow(contents: WebContents, url: string) {
-    const controller = new AbortController()
-    windows.set(contents, { url, controller })
+    const owner = { url, controller: new AbortController() }
+    windows.set(contents, owner)
+
+    function cancelDocument() {
+      const { controller } = owner
+      for (const [op, signal] of running) {
+        if (signal === controller.signal) running.delete(op)
+      }
+      controller.abort()
+    }
+
+    function replaceDocument() {
+      cancelDocument()
+      owner.controller = new AbortController()
+    }
+
+    // Only committed main-frame document navigations emit did-navigate.
+    contents.on('did-navigate', replaceDocument)
+    contents.on('render-process-gone', replaceDocument)
     contents.once('destroyed', () => {
       windows.delete(contents)
-      controller.abort()
+      cancelDocument()
     })
   }
 }

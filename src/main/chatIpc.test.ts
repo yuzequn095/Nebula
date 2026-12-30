@@ -21,8 +21,72 @@ function setup() {
   trust(sender, url)
   const send = handlers.get('chat:send')!
   const models = handlers.get('chat:models')!
-  return { event, handlers, send, models }
+  return { event, handlers, send, models, trust }
 }
+
+function deferProcess() {
+  let finish!: () => void
+  run.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: false, error: 'bridge' })
+  }))
+  return () => finish()
+}
+
+it.each(['did-navigate', 'render-process-gone', 'destroyed'])(
+  'releases both slots on %s without letting late completions release newer work',
+  async reason => {
+    const { event, send, models, trust } = setup()
+    const other = setup().event
+    trust(other.sender, url)
+    const finishOldSend = deferProcess()
+    const finishOldModels = deferProcess()
+    const old = [send(event, request), models(event)]
+    const signals = run.mock.calls.map(call => call[2])
+    expect(signals).toHaveLength(2)
+    event.sender.emit(reason)
+    for (const signal of signals) expect(signal.aborted).toBe(true)
+
+    const next = reason === 'destroyed' ? other : event
+    const finishSend = deferProcess()
+    const finishModels = deferProcess()
+    const current = [send(next, request), models(next)]
+    expect(run).toHaveBeenCalledTimes(4)
+    for (const call of run.mock.calls.slice(2)) expect(call[2].aborted).toBe(false)
+    finishOldSend()
+    finishOldModels()
+    await Promise.all(old)
+    expect(await send(other, request)).toEqual({ ok: false, error: 'busy' })
+    expect(await models(other)).toEqual({ ok: false, error: 'busy' })
+
+    finishSend()
+    finishModels()
+    await Promise.all(current)
+    run.mockResolvedValueOnce({ ok: true, value: { content: 'ready' } })
+    expect(await send(next, request)).toMatchObject({ ok: true })
+  }
+)
+
+it('keeps pending work through in-page, subframe, blocked and unrelated navigations', async () => {
+  const { event, models, send, trust } = setup()
+  const other = setup().event
+  trust(other.sender, url)
+  const finish = deferProcess()
+  const pending = send(event, request)
+  const signal = run.mock.lastCall![2]
+  event.sender.emit('did-navigate-in-page')
+  event.sender.emit('did-frame-navigate', {}, url, 200, 'OK', false)
+  event.sender.emit('did-start-navigation')
+  event.sender.emit('will-navigate')
+  const finishModels = deferProcess()
+  const query = models(other)
+  other.sender.emit('did-navigate')
+  expect(run.mock.lastCall![2].aborted).toBe(true)
+  expect(signal.aborted).toBe(false)
+  expect(await send(other, request)).toEqual({ ok: false, error: 'busy' })
+  finish()
+  finishModels()
+  await Promise.all([pending, query])
+})
 
 it('accepts only the registered window and its exact main frame and document', async () => {
   const { event, handlers, models } = setup()
