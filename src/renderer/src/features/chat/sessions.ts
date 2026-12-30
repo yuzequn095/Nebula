@@ -100,7 +100,7 @@ function snippet(text: string, max: number) {
   return characters.length > max ? characters.slice(0, max).join('') + '…' : characters.join('')
 }
 
-export function sessionTitle(session: ChatSession) {
+function sessionTitle(session: ChatSession) {
   const first = session.messages[0]?.content.trim() ?? ''
   const end = first.search(/[?？。！!\n]|\.(?=\s)/)
   return snippet(end < 0 ? first : first.slice(0, end + 1), 36) || 'New chat'

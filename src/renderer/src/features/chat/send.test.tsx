@@ -100,7 +100,8 @@ it('renders partial output literally and preserves line breaks and long words', 
   send.mockResolvedValueOnce({ ok: true, value: { content, finish_reason: 'length' } })
   await createChat()
   await user.type(draft(), 'Report? Include the details.{Enter}')
-  expect(screen.getByRole('heading', { name: 'Report?' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Report?', pressed: true })).toBeVisible()
+  expect(within(screen.getByRole('main')).queryByRole('heading')).toBeNull()
   const reply = screen.getAllByRole('article')[1]
   expect(reply.querySelector('p')?.textContent).toBe(content)
   expect(reply.querySelector('img')).toBeNull()
