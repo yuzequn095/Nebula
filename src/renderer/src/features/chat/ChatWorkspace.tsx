@@ -1,38 +1,55 @@
-import { useState } from 'react'
 import { WorkspaceLayout } from '../../layouts/WorkspaceLayout'
+import type { ChatClient } from '../../../../shared/chat'
+import { desktopChat } from './client'
 import { ChatDetails } from './ChatDetails'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { SessionList } from './SessionList'
 import { Welcome } from './Welcome'
-import { chatGroups, quickPrompts } from './data'
+import { quickPrompts } from './data'
+import { useChatSessions } from './useChatSessions'
+import type { ChatSession } from './types'
 import styles from './ChatWorkspace.module.css'
 
-export function ChatWorkspace() {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const selected = chatGroups.flatMap(({ sessions }) => sessions).find(({ id }) => id === selectedId)
+type Props = { sessions?: readonly ChatSession[]; client?: ChatClient }
 
-  function selectSession(id: string | null) {
-    setSelectedId(id)
-    setDetailsOpen(false)
-  }
+export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
+  const chat = useChatSessions(sessions, client)
+  const { selected, detailsOpen } = chat
+  const hasMessages = Boolean(selected?.messages.length)
 
   return (
     <WorkspaceLayout
-      context={<SessionList groups={chatGroups} selectedId={selectedId} onSelect={selectSession} onNew={() => selectSession(null)} />}
+      context={<SessionList groups={chat.groups} selectedId={chat.selectedId} onSelect={chat.select} onNew={chat.create} />}
       details={selected?.details && detailsOpen
-        ? <ChatDetails details={selected.details} onClose={() => setDetailsOpen(false)} />
+        ? <ChatDetails details={selected.details} onClose={() => chat.setDetails(false)} />
         : undefined}
     >
       <main className={styles.mainPane}>
-        {selected ? (
-          <Conversation session={selected} detailsOpen={detailsOpen} onToggleDetails={() => setDetailsOpen((open) => !open)} />
+        {selected && hasMessages ? (
+          <Conversation
+            session={selected}
+            detailsOpen={detailsOpen}
+            onToggleDetails={() => chat.setDetails(!detailsOpen)}
+            onRetry={chat.send}
+            busy={chat.busy}
+          />
         ) : (
-          <Welcome prompts={quickPrompts} onChoosePrompt={setDraft} />
+          <Welcome prompts={quickPrompts} onChoosePrompt={chat.choosePrompt} hasSession={Boolean(selected)} />
         )}
-        <Composer draft={draft} onChange={setDraft} isFollowUp={Boolean(selected)} />
+        <Composer
+          inputRef={chat.input}
+          draft={chat.draft}
+          onChange={chat.changeDraft}
+          isFollowUp={hasMessages}
+          client={client}
+          sessionId={chat.selectedId}
+          model={selected?.model ?? null}
+          onSelectModel={chat.chooseModel}
+          busy={chat.busy}
+          waiting={Boolean(selected?.requestId)}
+          onSend={chat.send}
+        />
       </main>
     </WorkspaceLayout>
   )

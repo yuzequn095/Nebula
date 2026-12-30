@@ -4,22 +4,6 @@
   padding: 14px 10px;
 }
 
-.newButton {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 42px;
-  padding: 0 12px;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  box-shadow: 0 3px 10px rgba(25, 24, 21, 0.03);
-  font-weight: 600;
-  text-align: left;
-}
-
 .sessionScroll {
   min-height: 0;
   margin-top: 16px;
@@ -112,12 +96,6 @@
 }
 
 @media (max-width: 760px) {
-  .newButton {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .newButton span,
   .sessionScroll h2,
   .sessionCopy,
   .session time {

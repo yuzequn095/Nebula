@@ -1,0 +1,79 @@
+import { EventEmitter } from 'node:events'
+import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { registerChatIpc } from './chatIpc'
+import { runChatProcess } from './chatProcess'
+
+vi.mock('./chatProcess', () => ({ runChatProcess: vi.fn() }))
+const run = vi.mocked(runChatProcess)
+beforeEach(() => { run.mockReset() })
+
+const request = { modelId: 'family/model', messages: [{ role: 'user', content: '  你好\n' }] }
+const invalid = { ok: false, error: 'invalid' }
+const url = 'file:///app/renderer/index.html'
+
+function setup() {
+  const mainFrame = { url }
+  const sender = Object.assign(new EventEmitter(), { mainFrame, getURL: () => url }) as unknown as WebContents
+  const event = { sender, senderFrame: mainFrame } as IpcMainInvokeEvent
+  const handlers = new Map<string, Parameters<IpcMain['handle']>[1]>()
+  const trust = registerChatIpc({ handle: (name, handler) => handlers.set(name, handler) }, 'fixed.py')
+  trust(sender, url)
+  const send = handlers.get('chat:send')!
+  const models = handlers.get('chat:models')!
+  return { event, handlers, send, models }
+}
+
+it('accepts only the registered window and its exact main frame and document', async () => {
+  const { event, handlers, models } = setup()
+  expect([...handlers.keys()]).toEqual(['chat:models', 'chat:send'])
+  expect(await models(setup().event)).toEqual(invalid)
+  expect(await models({ ...event, senderFrame: setup().event.senderFrame })).toEqual(invalid)
+  expect(await models({ ...event, senderFrame: null })).toEqual(invalid)
+  Object.assign(event.sender.mainFrame, { url: url + '?unexpected' })
+  expect(await models(event)).toEqual(invalid)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it('rejects extra arguments, malformed histories and renderer-supplied options before spawn', async () => {
+  const { event, send, models } = setup()
+  expect(await models(event, {})).toEqual(invalid)
+  expect(await send(event, request, 'extra')).toEqual(invalid)
+  for (const payload of [
+    null, {}, { ...request, op: 'models' }, { ...request, modelId: 'http://example.org' },
+    { ...request, messages: [] }, { ...request, messages: Array(1) },
+    { ...request, messages: [{ role: 'assistant', content: 'wrong turn' }] },
+    { ...request, messages: [{ role: 'user', content: ' ' }] },
+    { ...request, messages: [{ role: 'user', content: 'text', id: 'ui' }] }
+  ]) expect(await send(event, payload)).toEqual(invalid)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it('allows one send at a time and releases only the two operation results', async () => {
+  const { event, send, models } = setup()
+  run.mockResolvedValueOnce({ ok: true, value: { content: '世界', extra: 'private' } })
+  const response = send(event, request)
+  expect(await send(event, request)).toEqual({ ok: false, error: 'busy' })
+  expect(await response).toEqual({ ok: true, value: { content: '世界' } })
+  expect(run).toHaveBeenCalledExactlyOnceWith('fixed.py', { op: 'send', ...request }, expect.anything())
+
+  const model = { family: 'Example', id: 'family/model', name: 'Model' }
+  run.mockResolvedValueOnce({ ok: true, value: [{ ...model, endpoint: 'private' }] })
+  expect(await models(event)).toEqual({ ok: true, value: [model] })
+  expect(run).toHaveBeenLastCalledWith('fixed.py', { op: 'models' }, expect.anything())
+})
+
+it('sanitizes failures and aborts the child when its window is destroyed', async () => {
+  const { event, send } = setup()
+  run.mockResolvedValueOnce({ ok: false, error: 'private' })
+    .mockRejectedValueOnce(new Error('private'))
+    .mockResolvedValueOnce({ ok: true, value: { content: ' ' } })
+  expect(await send(event, request)).toEqual({ ok: false, error: 'bridge' })
+  expect(await send(event, request)).toEqual({ ok: false, error: 'bridge' })
+  const pending = send(event, request)
+  const signal = run.mock.lastCall![2]
+  event.sender.emit('destroyed')
+  expect(signal.aborted).toBe(true)
+  expect(await pending).toEqual({ ok: false, error: 'empty' })
+  expect(await send(event, request)).toEqual(invalid)
+})

@@ -5,11 +5,16 @@ import { AgentDetails } from './AgentDetails'
 import { ProjectList } from './ProjectList'
 import { TaskList } from './TaskList'
 import { TaskView } from './TaskView'
-import { projects, tasks } from './data'
+import type { AgentProject, AgentTask } from './types'
 import styles from './AgentWorkspace.module.css'
 
-export function AgentWorkspace() {
-  const [selectedProject, setSelectedProject] = useState('nebula')
+type Props = {
+  projects?: readonly AgentProject[]
+  tasks?: readonly AgentTask[]
+}
+
+export function AgentWorkspace({ projects = [], tasks = [] }: Props) {
+  const [selectedProject, setSelectedProject] = useState<string | null>(null)
   const [selectedTask, setSelectedTask] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const task = tasks.find(({ id }) => id === selectedTask)
@@ -27,8 +32,12 @@ export function AgentWorkspace() {
             <Sparkles size={17} aria-hidden="true" />
             <strong>Agent</strong>
           </div>
-          <ProjectList projects={projects} selectedId={selectedProject} onSelect={setSelectedProject} />
-          <TaskList tasks={tasks} selectedId={selectedTask} onSelect={selectTask} />
+          {projects.length > 0 && (
+            <ProjectList projects={projects} selectedId={selectedProject} onSelect={setSelectedProject} />
+          )}
+          {tasks.length > 0 && (
+            <TaskList tasks={tasks} selectedId={selectedTask} onSelect={selectTask} />
+          )}
         </WorkspaceContext>
       )}
       details={task?.details && detailsOpen
@@ -36,7 +45,12 @@ export function AgentWorkspace() {
         : undefined}
     >
       <main className={styles.mainPane}>
-        <TaskView task={task} detailsOpen={detailsOpen} onToggleDetails={() => setDetailsOpen((open) => !open)} />
+        <TaskView
+          task={task}
+          hasTasks={tasks.length > 0}
+          detailsOpen={detailsOpen}
+          onToggleDetails={() => setDetailsOpen((open) => !open)}
+        />
       </main>
     </WorkspaceLayout>
   )

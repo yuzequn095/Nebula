@@ -1,3 +1,5 @@
+import type { ChatError, ChatModel } from '../../../../shared/chat'
+
 export type ChatDetailsData = {
   category: string
   title: string
@@ -8,14 +10,28 @@ export type ChatDetailsData = {
   }[]
 }
 
+export type ChatMessage =
+  | { id: string; role: 'user'; content: string }
+  | { id: string; role: 'assistant'; content: string; modelName: string; truncated?: boolean }
+
 export type ChatSession = {
   id: string
-  title: string
-  preview: string
-  time: string
-  tone: 'neutral' | 'active' | 'waiting' | 'done'
+  updatedAt: number
+  draft: string
+  model: ChatModel | null
+  requestId: string | null
+  error?: ChatError
+  messages: readonly ChatMessage[]
   details?: ChatDetailsData
-  messages: readonly { author: 'You' | 'Noema'; body: string }[]
 }
 
-export type ChatGroup = { label: string; sessions: readonly ChatSession[] }
+export type ChatGroup = {
+  label: string
+  sessions: {
+    id: string
+    title: string
+    preview: string
+    time: string
+    tone: 'neutral' | 'active' | 'waiting' | 'done'
+  }[]
+}

@@ -1,10 +1,14 @@
-import { BrowserWindow, nativeTheme } from 'electron'
+import { app, BrowserWindow, nativeTheme, type WebContents } from 'electron'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveWorkspaceTheme } from '../shared/appearance'
 import { themeColors } from '../shared/theme/colors'
 import { currentSystemIcon, updateRunningIcon } from './appIcon'
 
-export function createWindow(): void {
+export function createWindow(trustWindow: (contents: WebContents, url: string) => void): void {
+  const renderer = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+    ? new URL(process.env.ELECTRON_RENDERER_URL).href
+    : pathToFileURL(join(__dirname, '../renderer/index.html')).href
   const window = new BrowserWindow({
     width: 1360,
     height: 880,
@@ -15,16 +19,17 @@ export function createWindow(): void {
     backgroundColor: themeColors[resolveWorkspaceTheme('system', nativeTheme.shouldUseDarkColors)].workspace,
     icon: process.platform === 'darwin' ? undefined : currentSystemIcon(),
     webPreferences: {
+      preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
   })
 
+  trustWindow(window.webContents, renderer)
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', (event, url) => {
-    const currentUrl = window.webContents.getURL()
-    if (currentUrl && url !== currentUrl) {
+    if (url !== renderer) {
       event.preventDefault()
     }
   })
@@ -35,9 +40,5 @@ export function createWindow(): void {
     updateRunningIcon([window])
   })
 
-  if (process.env.ELECTRON_RENDERER_URL) {
-    void window.loadURL(process.env.ELECTRON_RENDERER_URL)
-  } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'))
-  }
+  void window.loadURL(renderer)
 }

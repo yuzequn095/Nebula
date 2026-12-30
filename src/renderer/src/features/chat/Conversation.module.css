@@ -1,9 +1,6 @@
 .conversation {
   position: relative;
   z-index: 1;
-}
-
-.conversation {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -14,6 +11,7 @@
 
 .conversationHeader {
   display: flex;
+  flex: none;
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
@@ -22,6 +20,7 @@
 }
 
 .conversationHeader h1 {
+  overflow-wrap: anywhere;
   margin: 10px 0 8px;
   font-family: var(--title-font);
   font-size: 22px;
@@ -55,8 +54,10 @@
 
 .messages {
   min-height: 0;
-  padding: 24px 0 174px;
+  padding: 24px 4px 0 0;
   overflow: auto;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
 }
 
 .messages article {
@@ -73,6 +74,7 @@
 
 .messages p {
   margin: 0;
+  white-space: pre-wrap;
   font-size: 15px;
   line-height: 1.65;
 }
@@ -88,4 +90,60 @@
 
 .assistantMessage {
   max-width: 90%;
+}
+
+.status,
+.messages small,
+.error {
+  display: block;
+  margin: 8px 0 22px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-left: 3px solid var(--status-waiting);
+  border-radius: 4px;
+  color: var(--text);
+}
+
+.error button {
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+}
+
+@media (max-height: 650px) {
+  .conversationHeader {
+    padding-bottom: 12px;
+  }
+
+  .conversationHeader h1 {
+    margin: 4px 0 0;
+    font-size: 19px;
+  }
+
+  .messages {
+    padding-top: 14px;
+  }
+
+  .messages article {
+    margin-bottom: 14px;
+  }
+
+  .messages article > span {
+    margin-bottom: 3px;
+  }
+
+  .userMessage {
+    max-width: 94%;
+    padding: 9px 12px;
+  }
 }
