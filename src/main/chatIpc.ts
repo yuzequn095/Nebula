@@ -40,11 +40,10 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatMod
         !id.trim() || !name.trim() || !family.trim()) return bridgeError
     return { ok: true, value: [{ id, name, family }] }
   }
-  if (!record(value) || typeof value.content !== 'string' || !value.content.trim()) {
-    return { ok: false, error: 'empty' }
-  }
+  if (!record(value) || typeof value.content !== 'string') return bridgeError
   const { content, finish_reason } = value
   if (finish_reason != null && typeof finish_reason !== 'string') return bridgeError
+  if (!content.trim()) return { ok: false, error: 'empty' }
   return { ok: true, value: { content, finish_reason } }
 }
 

@@ -127,6 +127,26 @@ it('allows one send at a time and releases only the two operation results', asyn
   expect(run).toHaveBeenLastCalledWith('fixed.py', { op: 'models' }, expect.anything())
 })
 
+it('distinguishes malformed successes from explicitly blank replies', async () => {
+  const { event, send } = setup()
+  for (const value of [
+    undefined, null, [], {}, { content: null }, { content: 1 }, { content: ['private'] },
+    { content: 'answer', finish_reason: false }, { content: '', finish_reason: 0 }
+  ]) {
+    run.mockResolvedValueOnce({ ok: true, value })
+    expect(await send(event, request)).toEqual({ ok: false, error: 'bridge' })
+  }
+  for (const content of ['', ' \t\n']) {
+    run.mockResolvedValueOnce({ ok: true, value: { content } })
+    expect(await send(event, request)).toEqual({ ok: false, error: 'empty' })
+  }
+  for (const finish_reason of [null, 'length']) {
+    const value = { content: 'line 1\nline 2\n', finish_reason }
+    run.mockResolvedValueOnce({ ok: true, value: { ...value, extra: 'private' } })
+    expect(await send(event, request)).toEqual({ ok: true, value })
+  }
+})
+
 it('sanitizes failures and aborts the child when its window is destroyed', async () => {
   const { event, send } = setup()
   run.mockResolvedValueOnce({ ok: false, error: 'private' })

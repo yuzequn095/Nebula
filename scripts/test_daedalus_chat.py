@@ -67,9 +67,25 @@ class BridgeTest(unittest.TestCase):
             ],
         )
 
-    def test_finish_reason_can_be_absent(self):
-        self.chat.return_value = SimpleNamespace(content="Done")
-        self.assertEqual(self.handle(self.request)["value"], {"content": "Done", "finish_reason": None})
+    def test_finish_reason_can_be_absent_or_null(self):
+        for reply in (SimpleNamespace(content="Done"), SimpleNamespace(content="Done", finish_reason=None)):
+            self.chat.return_value = reply
+            self.assertEqual(self.handle(self.request)["value"], {"content": "Done", "finish_reason": None})
+
+    def test_distinguishes_blank_text_from_invalid_reply_fields(self):
+        for fields, code in (
+            ({"content": ""}, "empty"),
+            ({"content": " \t\n"}, "empty"),
+            ({}, "bridge"),
+            ({"content": None}, "bridge"),
+            ({"content": 123}, "bridge"),
+            ({"content": "valid", "finish_reason": False}, "bridge"),
+        ):
+            with self.subTest(fields=fields):
+                self.chat.reset_mock()
+                self.chat.return_value = SimpleNamespace(**fields)
+                self.assertEqual(self.handle(self.request), {"ok": False, "error": code})
+                self.chat.assert_called_once()
 
     def test_no_fallback(self):
         self.assertEqual(self.handle(dict(self.request, modelId="other"))["error"], "binding")
@@ -100,10 +116,17 @@ class BridgeTest(unittest.TestCase):
             (TimeoutError(), "timeout"),
             (HttpStatusError(400, "exceeding_context_size_error"), "context"),
             (HttpStatusError(503, "not ready"), "unavailable"),
-            (ValueError("Unknown binding ID"), "binding"),
-            (ValueError("Expected non-blank content"), "empty"),
+            (ValueError("Unknown binding ID 'qwen3-1.7b-llama-cpp'"), "binding"),
+            (ValueError("Unsupported protocol 'other' for binding 'qwen3-1.7b-llama-cpp'"), "binding"),
+            (ValueError("Expected choices[0].message.content to be a non-blank string"), "empty"),
+            (ValueError("Invalid JSON in Chat Completions response"), "bridge"),
+            (ValueError("Expected a non-empty choices array"), "bridge"),
+            (ValueError("Expected choices[0].message to be an object"), "bridge"),
+            (ValueError("Expected choices[0].finish_reason to be a string or null"), "bridge"),
+            (ValueError("Unexpected failure with private details"), "bridge"),
         ):
-            self.chat.reset_mock()
-            self.chat.side_effect = exc
-            self.assertEqual(self.handle(self.request), {"ok": False, "error": code})
-            self.chat.assert_called_once()
+            with self.subTest(exc=exc):
+                self.chat.reset_mock()
+                self.chat.side_effect = exc
+                self.assertEqual(self.handle(self.request), {"ok": False, "error": code})
+                self.chat.assert_called_once()

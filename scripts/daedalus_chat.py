@@ -66,13 +66,22 @@ def send(gateway, messages):
     except httpx.HTTPError:
         return failure("unavailable")
     except ValueError as error:
-        if str(error).startswith(("Unknown binding", "Unsupported protocol")):
+        message = str(error)
+        if message.startswith(("Unknown binding ID ", "Unsupported protocol ")):
             return failure("binding")
-        return failure("empty")
+        # Daedalus uses one ValueError for absent, non-string and blank content.
+        # Once raised, those cases cannot be distinguished from an empty reply.
+        if message == "Expected choices[0].message.content to be a non-blank string":
+            return failure("empty")
+        return failure("bridge")
 
-    if not isinstance(reply.content, str) or not reply.content.strip():
+    content = getattr(reply, "content", None)
+    reason = getattr(reply, "finish_reason", None)
+    if not isinstance(content, str) or (reason is not None and not isinstance(reason, str)):
+        return failure("bridge")
+    if not content.strip():
         return failure("empty")
-    value = {"content": reply.content, "finish_reason": getattr(reply, "finish_reason", None)}
+    value = {"content": content, "finish_reason": reason}
     return {"ok": True, "value": value}
 
 
