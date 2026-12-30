@@ -9,22 +9,37 @@ const model = { family: 'Qwen', id: 'qwen/qwen3-1.7b', name: 'Qwen3-1.7B' }
 const draft = () => screen.getByRole('textbox', { name: 'Message draft' })
 const submit = () => screen.getByRole('button', { name: 'Send message' })
 
-function setup() {
+function setup(catalog = [model]) {
   const user = userEvent.setup()
   const send = vi.fn<ChatClient['send']>().mockResolvedValue({ ok: true, value: { content: 'Done' } })
-  const client: ChatClient = { listModels: async () => ({ ok: true, value: [model] }), send }
+  const client: ChatClient = { listModels: async () => ({ ok: true, value: catalog }), send }
   render(<StrictMode><ChatWorkspace client={client} /></StrictMode>)
 
-  async function createChat() {
+  async function createChat(choice = model) {
     await user.click(screen.getByRole('button', { name: 'New conversation' }))
     await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
     await user.click(screen.getByRole('button', { name: 'Select model' }))
-    await user.click(await screen.findByRole('menuitem', { name: model.family }))
-    await user.click(screen.getByRole('menuitem', { name: model.name }))
+    await user.click(await screen.findByRole('menuitem', { name: choice.family }))
+    await user.click(screen.getByRole('menuitem', { name: choice.name }))
   }
 
   return { user, send, createChat }
 }
+
+it('sends the chosen ID from a second family and restores the choice per chat', async () => {
+  const other = { family: 'Example', id: 'example/local', name: 'Local' }
+  const { user, send, createChat } = setup([model, { ...model, id: 'qwen/test', name: 'Test' }, other])
+  await createChat(other)
+  expect(draft()).toHaveFocus()
+  await user.type(draft(), 'First{Enter}')
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    modelId: other.id, messages: [{ role: 'user', content: 'First' }]
+  })
+  await createChat()
+  expect(screen.getByRole('button', { name: model.name })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'First' }))
+  expect(screen.getByRole('button', { name: other.name })).toBeVisible()
+})
 
 it('serializes sends across chats and routes a late reply and follow-up history to the originating chat', async () => {
   const { user, send, createChat } = setup()
@@ -100,7 +115,8 @@ it('renders partial output literally and preserves line breaks and long words', 
   send.mockResolvedValueOnce({ ok: true, value: { content, finish_reason: 'length' } })
   await createChat()
   await user.type(draft(), 'Report? Include the details.{Enter}')
-  expect(screen.getByRole('heading', { name: 'Report?' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Report?', pressed: true })).toBeVisible()
+  expect(within(screen.getByRole('main')).queryByRole('heading')).toBeNull()
   const reply = screen.getAllByRole('article')[1]
   expect(reply.querySelector('p')?.textContent).toBe(content)
   expect(reply.querySelector('img')).toBeNull()
@@ -113,7 +129,7 @@ it('retries the same draft once and accepts a null finish reason', async () => {
     .mockResolvedValueOnce({ ok: true, value: { content: 'Ready', finish_reason: null } })
   await createChat()
   await user.type(draft(), 'Retry me{Enter}')
-  expect(screen.getByRole('alert')).toHaveTextContent('llama.cpp')
+  expect(screen.getByRole('alert')).toHaveTextContent(/model service/i)
   await user.click(screen.getByRole('button', { name: 'Retry' }))
   expect(send.mock.calls[1]).toEqual(send.mock.calls[0])
   expect(screen.getAllByRole('article')).toHaveLength(2)

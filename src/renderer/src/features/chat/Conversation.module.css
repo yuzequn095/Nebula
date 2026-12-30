@@ -9,34 +9,8 @@
   margin: 0 auto;
 }
 
-.conversationHeader {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.conversationHeader h1 {
-  overflow-wrap: anywhere;
-  margin: 10px 0 8px;
-  font-family: var(--title-font);
-  font-size: 22px;
-  font-weight: var(--chat-title-weight);
-  letter-spacing: -0.02em;
-}
-
-.eyebrow {
-  color: var(--muted);
-  font-family: var(--mono-font);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .iconButton {
+  align-self: flex-end;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -54,7 +28,7 @@
 
 .messages {
   min-height: 0;
-  padding: 24px 4px 0 0;
+  padding-right: 4px;
   overflow: auto;
   scrollbar-width: thin;
   overflow-wrap: anywhere;
@@ -121,19 +95,6 @@
 }
 
 @media (max-height: 650px) {
-  .conversationHeader {
-    padding-bottom: 12px;
-  }
-
-  .conversationHeader h1 {
-    margin: 4px 0 0;
-    font-size: 19px;
-  }
-
-  .messages {
-    padding-top: 14px;
-  }
-
   .messages article {
     margin-bottom: 14px;
   }

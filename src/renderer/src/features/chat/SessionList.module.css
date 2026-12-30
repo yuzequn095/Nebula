@@ -26,92 +26,67 @@
 
 .sessionList {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
 }
 
 .session {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 9px;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 9px;
   width: 100%;
-  padding: 10px 8px;
+  padding: 10px 11px;
   color: var(--text);
   background: transparent;
   border-radius: 9px;
   text-align: left;
 }
 
-.session:hover,
+.session:hover {
+  background: var(--line);
+}
+
 .session.selected {
   background: var(--surface);
+  box-shadow: 0 2px 4px var(--line);
 }
 
-.session.selected {
-  box-shadow: inset 2px 0 0 var(--accent), 0 1px 0 var(--line);
-}
-
-.dot {
-  width: 7px;
-  height: 7px;
-  margin-top: 5px;
-  background: var(--faint);
-  border-radius: 50%;
-}
-
-.dot.active {
-  background: var(--status-active);
-}
-
-.dot.waiting {
-  background: var(--status-waiting);
-}
-
-.dot.done {
-  background: var(--accent);
-}
-
-.sessionCopy {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-}
-
-.sessionCopy strong,
-.sessionCopy small {
+.session strong,
+.session small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sessionCopy strong {
-  font-size: 13px;
+.session strong {
+  font-size: 14px;
   font-weight: 600;
 }
 
-.sessionCopy small,
+.session small {
+  grid-column: 2 / -1;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
 .session time {
   color: var(--muted);
-  font-size: 11px;
+  font-family: var(--mono-font);
+  font-size: 12px;
 }
 
 @media (max-width: 760px) {
   .sessionScroll h2,
-  .sessionCopy,
+  .session strong,
+  .session small,
   .session time {
     display: none;
   }
 
   .session {
-    display: grid;
     place-items: center;
     grid-template-columns: 1fr;
     min-height: 42px;
-  }
-
-  .dot {
-    width: 9px;
-    height: 9px;
-    margin: 0;
   }
 }

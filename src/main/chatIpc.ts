@@ -9,10 +9,13 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function validModelId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 128 && /^[\w.-]+\/[\w.-]+$/.test(value)
+}
+
 function validRequest(value: unknown): value is ChatRequest {
-  if (!record(value) || Object.keys(value).length !== 2 ||
-      typeof value.modelId !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(value.modelId) ||
-      value.modelId.length > 128 || !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
+  if (!record(value) || Object.keys(value).length !== 2 || !validModelId(value.modelId) ||
+      !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
     return false
   }
 
@@ -34,23 +37,29 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatMod
   if (result.ok !== true) return bridgeError
   const value = result.value
   if (op === 'models') {
-    if (!Array.isArray(value) || value.length !== 1 || !record(value[0])) return bridgeError
-    const { id, name, family } = value[0]
-    if (typeof id !== 'string' || typeof name !== 'string' || typeof family !== 'string' ||
-        !id.trim() || !name.trim() || !family.trim()) return bridgeError
-    return { ok: true, value: [{ id, name, family }] }
+    if (!Array.isArray(value)) return bridgeError
+    const models: ChatModel[] = []
+    const ids = new Set<string>()
+    for (const entry of value) {
+      if (!record(entry)) return bridgeError
+      const { id, name, family } = entry
+      if (!validModelId(id) || ids.has(id) || typeof name !== 'string' || !name.trim() ||
+          typeof family !== 'string' || !family.trim()) return bridgeError
+      ids.add(id)
+      models.push({ id, name, family })
+    }
+    return { ok: true, value: models }
   }
-  if (!record(value) || typeof value.content !== 'string' || !value.content.trim()) {
-    return { ok: false, error: 'empty' }
-  }
+  if (!record(value) || typeof value.content !== 'string') return bridgeError
   const { content, finish_reason } = value
   if (finish_reason != null && typeof finish_reason !== 'string') return bridgeError
+  if (!content.trim()) return { ok: false, error: 'empty' }
   return { ok: true, value: { content, finish_reason } }
 }
 
 export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
   const windows = new Map<WebContents, { url: string; controller: AbortController }>()
-  const running = new Set<'models' | 'send'>()
+  const running = new Map<'models' | 'send', AbortSignal>()
 
   async function invoke(event: IpcMainInvokeEvent, op: 'models' | 'send', args: unknown[]) {
     const owner = windows.get(event.sender)
@@ -68,13 +77,14 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
     }
 
     if (running.has(op)) return { ok: false, error: 'busy' }
-    running.add(op)
+    const { signal } = owner.controller
+    running.set(op, signal)
     try {
-      return parseResult(op, await runChatProcess(script, request, owner.controller.signal))
+      return parseResult(op, await runChatProcess(script, request, signal))
     } catch {
       return bridgeError
     } finally {
-      running.delete(op)
+      if (running.get(op) === signal) running.delete(op)
     }
   }
 
@@ -82,11 +92,28 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
   ipc.handle('chat:send', (event, ...args) => invoke(event, 'send', args))
 
   return function trustWindow(contents: WebContents, url: string) {
-    const controller = new AbortController()
-    windows.set(contents, { url, controller })
+    const owner = { url, controller: new AbortController() }
+    windows.set(contents, owner)
+
+    function cancelDocument() {
+      const { controller } = owner
+      for (const [op, signal] of running) {
+        if (signal === controller.signal) running.delete(op)
+      }
+      controller.abort()
+    }
+
+    function replaceDocument() {
+      cancelDocument()
+      owner.controller = new AbortController()
+    }
+
+    // Only committed main-frame document navigations emit did-navigate.
+    contents.on('did-navigate', replaceDocument)
+    contents.on('render-process-gone', replaceDocument)
     contents.once('destroyed', () => {
       windows.delete(contents)
-      controller.abort()
+      cancelDocument()
     })
   }
 }

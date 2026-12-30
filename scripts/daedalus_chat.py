@@ -7,9 +7,13 @@ from pathlib import Path
 import sys
 
 
-BINDING_ID = "qwen3-1.7b-llama-cpp"
-MODEL_ID = "qwen/qwen3-1.7b"
-FAMILY_ID = "qwen/qwen3"
+ALLOWED_MODELS = {
+    "qwen/qwen3-1.7b": {
+        "binding_id": "qwen3-1.7b-llama-cpp",
+        "family_id": "qwen/qwen3",
+        "family": "Qwen",
+    },
+}
 
 
 def failure(code):
@@ -29,15 +33,23 @@ def load_gateway():
     return gateway
 
 
-def model_option(gateway):
-    binding = gateway.load_binding_registry().get_binding(BINDING_ID)
+def model_options(gateway, model_ids):
+    bindings = gateway.load_binding_registry()
     registry = gateway.load_registry()
-    model = registry.get_model(MODEL_ID)
-    if not binding or binding.model_id != MODEL_ID or not model or model.family_id != FAMILY_ID:
-        return None
-    if not any(family.id == FAMILY_ID for family in registry.list_families()):
-        return None
-    return {"family": "Qwen", "id": model.id, "name": model.name}
+    families = {family.id for family in registry.list_families()}
+    options = []
+    for model_id in model_ids:
+        rule = ALLOWED_MODELS[model_id]
+        binding = bindings.get_binding(rule["binding_id"])
+        model = registry.get_model(model_id)
+        if not binding or binding.id != rule["binding_id"] or binding.model_id != model_id:
+            return None
+        if not model or model.id != model_id:
+            return None
+        if model.family_id != rule["family_id"] or model.family_id not in families:
+            return None
+        options.append({"family": rule["family"], "id": model.id, "name": model.name})
+    return options
 
 
 def valid_history(messages):
@@ -51,11 +63,11 @@ def valid_history(messages):
     )
 
 
-def send(gateway, messages):
+def send(gateway, binding_id, messages):
     import httpx
 
     try:
-        reply = gateway.chat(binding_id=BINDING_ID, messages=messages)
+        reply = gateway.chat(binding_id=binding_id, messages=messages)
     except httpx.TimeoutException:
         return failure("timeout")
     except httpx.HTTPStatusError as error:
@@ -66,36 +78,48 @@ def send(gateway, messages):
     except httpx.HTTPError:
         return failure("unavailable")
     except ValueError as error:
-        if str(error).startswith(("Unknown binding", "Unsupported protocol")):
+        message = str(error)
+        if message.startswith(("Unknown binding ID ", "Unsupported protocol ")):
             return failure("binding")
-        return failure("empty")
+        # Daedalus uses one ValueError for absent, non-string and blank content.
+        # Once raised, those cases cannot be distinguished from an empty reply.
+        if message == "Expected choices[0].message.content to be a non-blank string":
+            return failure("empty")
+        return failure("bridge")
 
-    if not isinstance(reply.content, str) or not reply.content.strip():
+    content = getattr(reply, "content", None)
+    reason = getattr(reply, "finish_reason", None)
+    if not isinstance(content, str) or (reason is not None and not isinstance(reason, str)):
+        return failure("bridge")
+    if not content.strip():
         return failure("empty")
-    value = {"content": reply.content, "finish_reason": getattr(reply, "finish_reason", None)}
+    value = {"content": content, "finish_reason": reason}
     return {"ok": True, "value": value}
 
 
 def handle(request):
+    model_id = None
     if request != {"op": "models"}:
         if (
             not isinstance(request, dict)
             or request.keys() != {"op", "modelId", "messages"}
             or request["op"] != "send"
+            or not isinstance(request["modelId"], str)
             or not valid_history(request["messages"])
         ):
             return failure("invalid")
-        if request["modelId"] != MODEL_ID:
+        model_id = request["modelId"]
+        if model_id not in ALLOWED_MODELS:
             return failure("binding")
 
     try:
         gateway = load_gateway()
-        option = model_option(gateway)
-        if option is None:
+        options = model_options(gateway, ALLOWED_MODELS if model_id is None else [model_id])
+        if options is None:
             return failure("binding")
-        if request["op"] == "models":
-            return {"ok": True, "value": [option]}
-        return send(gateway.Gateway(), request["messages"])
+        if model_id is None:
+            return {"ok": True, "value": options}
+        return send(gateway.Gateway(), ALLOWED_MODELS[model_id]["binding_id"], request["messages"])
     except (ImportError, OSError):
         return failure("configuration")
     except ValueError:

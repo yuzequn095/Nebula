@@ -1,4 +1,5 @@
-import { Bot, MessageCircle, Settings } from 'lucide-react'
+import { Bot, Settings, type LucideIcon } from 'lucide-react'
+import { ChatIcon } from './features/chat'
 import styles from './NavigationRail.module.css'
 
 export type Workspace = 'chat' | 'agent' | 'settings'
@@ -6,9 +7,9 @@ export type Workspace = 'chat' | 'agent' | 'settings'
 const navigation: Array<{
   id: Exclude<Workspace, 'settings'>
   label: string
-  icon: typeof MessageCircle
+  icon: LucideIcon
 }> = [
-  { id: 'chat', label: 'Chat', icon: MessageCircle },
+  { id: 'chat', label: 'Chat', icon: ChatIcon },
   { id: 'agent', label: 'Agent', icon: Bot }
 ]
 

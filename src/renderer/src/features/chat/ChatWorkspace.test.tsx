@@ -72,7 +72,8 @@ it('opens and closes details while keeping the session selected', async () => {
 
   await user.click(screen.getAllByRole('button', { name: 'Close details' })[0])
   expect(screen.queryByLabelText('Subtask details')).not.toBeInTheDocument()
-  expect(screen.getByRole('heading', { name: 'Retrieval baseline' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Retrieval baseline', pressed: true })).toBeVisible()
+  expect(within(screen.getByRole('main')).queryByRole('heading')).toBeNull()
 
   await user.click(screen.getByRole('button', { name: 'Open details' }))
   await user.click(screen.getByRole('button', { name: /Compare prompts/ }))

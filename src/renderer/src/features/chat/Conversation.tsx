@@ -1,7 +1,6 @@
 import { PanelRight } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { errorMessage } from './errors'
-import { sessionTitle } from './sessions'
 import type { ChatSession } from './types'
 import styles from './Conversation.module.css'
 
@@ -28,22 +27,16 @@ export function Conversation({ session, detailsOpen, onToggleDetails, onRetry, b
 
   return (
     <div className={styles.conversation}>
-      <header className={styles.conversationHeader}>
-        <div>
-          <span className={styles.eyebrow}>Chat</span>
-          <h1>{sessionTitle(session)}</h1>
-        </div>
-        {session.details && (
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={detailsOpen ? 'Close details' : 'Open details'}
-            onClick={onToggleDetails}
-          >
-            <PanelRight size={18} aria-hidden="true" />
-          </button>
-        )}
-      </header>
+      {session.details && (
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={detailsOpen ? 'Close details' : 'Open details'}
+          onClick={onToggleDetails}
+        >
+          <PanelRight size={18} aria-hidden="true" />
+        </button>
+      )}
       <div className={styles.messages} ref={messages} role="log" aria-label="Messages">
         {session.messages.map(message => (
           <article className={message.role === 'user' ? styles.userMessage : styles.assistantMessage} key={message.id}>
