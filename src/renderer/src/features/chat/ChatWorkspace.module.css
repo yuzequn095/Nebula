@@ -24,3 +24,10 @@
     padding-left: 28px;
   }
 }
+
+@media (max-height: 650px) {
+  .mainPane {
+    padding-top: 20px;
+    padding-bottom: 18px;
+  }
+}

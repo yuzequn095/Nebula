@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { chatReducer, groupSessions, initialState } from './sessions'
+import { chatReducer, groupSessions, initialState, prepareTurn } from './sessions'
 
 it('keeps a welcome draft only for the first chat and isolates later choices', () => {
   const welcome = chatReducer(initialState(), { type: 'draft', value: 'draft' })
@@ -14,6 +14,40 @@ it('keeps a welcome draft only for the first chat and isolates later choices', (
   ])
   expect(chatReducer(next, { type: 'select', id: 'a' }).selectedId).toBe('a')
   expect(first.sessions[0].model).toBeNull()
+})
+
+it('keeps completed history on failure and ignores stale or duplicate replies', () => {
+  const state = chatReducer(initialState(), { type: 'create', id: 'a', now: 1 })
+  const model = { family: 'Family', id: 'one', name: 'Model' }
+  const session = { ...state.sessions[0], draft: 'Question', model }
+  const first = prepareTurn(session, 'first', 1)!
+  const pending = chatReducer(state, { type: 'submit', session: first.session })
+  expect(prepareTurn(first.session, 'duplicate', 2)).toBeUndefined()
+
+  const reply = {
+    type: 'finish', sessionId: 'a', requestId: 'first', modelName: model.name,
+    result: { ok: true, value: { content: 'Partial', finish_reason: 'length' } }
+  } as const
+  const completed = chatReducer(pending, reply)
+  expect(completed.sessions[0].messages[1]).toMatchObject({ role: 'assistant', truncated: true })
+  expect(chatReducer(completed, reply)).toEqual(completed)
+  const next = prepareTurn({ ...completed.sessions[0], draft: 'Next' }, 'second', 2)!
+  const sending = chatReducer(completed, { type: 'submit', session: next.session })
+  expect(chatReducer(sending, reply)).toEqual(sending)
+  const failed = chatReducer(sending, {
+    ...reply, requestId: 'second', result: { ok: true, value: { content: '  ', finish_reason: null } }
+  })
+  expect(failed.sessions[0]).toMatchObject({ error: 'empty', requestId: null, draft: 'Next' })
+  const retry = prepareTurn(failed.sessions[0], 'retry', 3)!
+  expect(retry.request).toEqual(next.request)
+  expect(retry.session.messages).toEqual(next.session.messages)
+  const other = chatReducer(chatReducer(failed, { type: 'submit', session: retry.session }), {
+    type: 'create', id: 'b', now: 4
+  })
+  const done = chatReducer(other, { ...reply, requestId: 'retry' })
+  expect(done.sessions[0]).toEqual(other.sessions[0])
+  expect(done.selectedId).toBe('b')
+  expect(new Set(done.sessions[1].messages.map(message => message.id)).size).toBe(4)
 })
 
 it('derives groups, a short title and the latest preview from session data', () => {

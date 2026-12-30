@@ -14,7 +14,7 @@ import styles from './ChatWorkspace.module.css'
 type Props = { sessions?: readonly ChatSession[]; client?: ChatClient }
 
 export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
-  const chat = useChatSessions(sessions)
+  const chat = useChatSessions(sessions, client)
   const { selected, detailsOpen } = chat
   const hasMessages = Boolean(selected?.messages.length)
 
@@ -27,9 +27,15 @@ export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
     >
       <main className={styles.mainPane}>
         {selected && hasMessages ? (
-          <Conversation session={selected} detailsOpen={detailsOpen} onToggleDetails={() => chat.setDetails(!detailsOpen)} />
+          <Conversation
+            session={selected}
+            detailsOpen={detailsOpen}
+            onToggleDetails={() => chat.setDetails(!detailsOpen)}
+            onRetry={chat.send}
+            busy={chat.busy}
+          />
         ) : (
-          <Welcome prompts={quickPrompts} onChoosePrompt={chat.choosePrompt} />
+          <Welcome prompts={quickPrompts} onChoosePrompt={chat.choosePrompt} hasSession={Boolean(selected)} />
         )}
         <Composer
           inputRef={chat.input}
@@ -40,6 +46,9 @@ export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
           sessionId={chat.selectedId}
           model={selected?.model ?? null}
           onSelectModel={chat.chooseModel}
+          busy={chat.busy}
+          waiting={Boolean(selected?.requestId)}
+          onSend={chat.send}
         />
       </main>
     </WorkspaceLayout>

@@ -70,7 +70,7 @@ export function ModelPicker({ client, disabled, model, onSelect }: Props) {
         className={styles.trigger}
         ref={trigger}
         disabled={disabled}
-        title={disabled ? 'Create a chat to select a model' : undefined}
+        title={disabled && !model ? 'Create a chat to select a model' : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
