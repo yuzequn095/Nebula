@@ -1,0 +1,72 @@
+.trigger,
+.menu button,
+.notice button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--text);
+  background: transparent;
+  font-size: 13px;
+}
+
+.trigger {
+  margin-left: -5px;
+}
+
+.trigger:disabled {
+  color: var(--muted);
+}
+
+.trigger:not(:disabled):hover,
+.trigger[aria-expanded='true'],
+.menu button:hover,
+.menu button[aria-expanded='true'],
+.notice button {
+  background: var(--accent-soft);
+}
+
+/* Keep the draft visible and allow the two menus to wrap at narrow widths. */
+.popup {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: calc(100% - 18px);
+}
+
+.menu,
+.notice {
+  padding: 5px;
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+}
+
+.menu button {
+  justify-content: space-between;
+  min-width: 140px;
+  min-height: 36px;
+}
+
+.menu + .menu button {
+  min-width: 168px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 390px;
+  padding: 12px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

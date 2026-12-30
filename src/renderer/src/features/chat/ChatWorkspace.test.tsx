@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { ChatWorkspace } from './index'
 import type { ChatSession } from './types'
 
@@ -20,6 +20,29 @@ it('starts with New conversation and no sessions or date headings', () => {
   const list = within(screen.getByLabelText('Chat sessions'))
   expect(list.getAllByRole('button')).toEqual([list.getByRole('button', { name: 'New conversation' })])
   expect(list.queryByRole('heading')).toBeNull()
+})
+
+it('loads models only on demand and restores each session’s model and draft', async () => {
+  const user = userEvent.setup()
+  const model = { family: 'Qwen', id: 'qwen/qwen3-1.7b', name: 'Qwen3-1.7B' }
+  const client = { listModels: vi.fn().mockResolvedValue({ ok: true, value: [model] }), send: vi.fn() }
+  render(<ChatWorkspace client={client} />)
+
+  await createChat(user)
+  expect(client.listModels).not.toHaveBeenCalled()
+  const draft = screen.getByRole('textbox')
+  await user.type(draft, '保留草稿')
+  await user.click(screen.getByRole('button', { name: 'Select model' }))
+  await user.click(await screen.findByRole('menuitem', { name: model.family }))
+  await user.click(screen.getByRole('menuitem', { name: model.name }))
+  expect(draft).toHaveFocus()
+  expect(draft).toHaveValue('保留草稿')
+  await createChat(user)
+  expect(screen.getByRole('button', { name: 'Select model' })).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: 'New chat', pressed: false }))
+  expect(screen.getByRole('button', { name: model.name })).toBeVisible()
+  expect(draft).toHaveValue('保留草稿')
+  expect(client.send).not.toHaveBeenCalled()
 })
 
 it('shows the welcome heading and draft starters only outside a conversation', async () => {

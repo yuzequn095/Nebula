@@ -1,4 +1,6 @@
 import { WorkspaceLayout } from '../../layouts/WorkspaceLayout'
+import type { ChatClient } from '../../../../shared/chat'
+import { desktopChat } from './client'
 import { ChatDetails } from './ChatDetails'
 import { Composer } from './Composer'
 import { Conversation } from './Conversation'
@@ -9,7 +11,9 @@ import { useChatSessions } from './useChatSessions'
 import type { ChatSession } from './types'
 import styles from './ChatWorkspace.module.css'
 
-export function ChatWorkspace({ sessions = [] }: { sessions?: readonly ChatSession[] }) {
+type Props = { sessions?: readonly ChatSession[]; client?: ChatClient }
+
+export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
   const chat = useChatSessions(sessions)
   const { selected, detailsOpen } = chat
   const hasMessages = Boolean(selected?.messages.length)
@@ -27,7 +31,16 @@ export function ChatWorkspace({ sessions = [] }: { sessions?: readonly ChatSessi
         ) : (
           <Welcome prompts={quickPrompts} onChoosePrompt={chat.choosePrompt} />
         )}
-        <Composer inputRef={chat.input} draft={chat.draft} onChange={chat.changeDraft} isFollowUp={hasMessages} />
+        <Composer
+          inputRef={chat.input}
+          draft={chat.draft}
+          onChange={chat.changeDraft}
+          isFollowUp={hasMessages}
+          client={client}
+          sessionId={chat.selectedId}
+          model={selected?.model ?? null}
+          onSelectModel={chat.chooseModel}
+        />
       </main>
     </WorkspaceLayout>
   )

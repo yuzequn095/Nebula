@@ -1,4 +1,5 @@
 import { useReducer, useRef } from 'react'
+import type { ChatModel } from '../../../../shared/chat'
 import { chatReducer, groupSessions, initialState } from './sessions'
 import type { ChatSession } from './types'
 
@@ -22,6 +23,10 @@ export function useChatSessions(sessions: readonly ChatSession[]) {
     input,
     draft: selected?.draft ?? state.welcomeDraft,
     changeDraft,
+    chooseModel(model: ChatModel) {
+      dispatch({ type: 'model', model })
+      input.current?.focus()
+    },
     choosePrompt(prompt: string) {
       changeDraft(prompt)
       input.current?.focus()
