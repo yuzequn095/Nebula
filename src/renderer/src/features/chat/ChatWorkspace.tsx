@@ -5,14 +5,15 @@ import { Composer } from './Composer'
 import { Conversation } from './Conversation'
 import { SessionList } from './SessionList'
 import { Welcome } from './Welcome'
-import { chatGroups, quickPrompts } from './data'
+import { quickPrompts } from './data'
+import type { ChatGroup } from './types'
 import styles from './ChatWorkspace.module.css'
 
-export function ChatWorkspace() {
+export function ChatWorkspace({ groups = [] }: { groups?: readonly ChatGroup[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const selected = chatGroups.flatMap(({ sessions }) => sessions).find(({ id }) => id === selectedId)
+  const selected = groups.flatMap(({ sessions }) => sessions).find(({ id }) => id === selectedId)
 
   function selectSession(id: string | null) {
     setSelectedId(id)
@@ -21,7 +22,7 @@ export function ChatWorkspace() {
 
   return (
     <WorkspaceLayout
-      context={<SessionList groups={chatGroups} selectedId={selectedId} onSelect={selectSession} onNew={() => selectSession(null)} />}
+      context={<SessionList groups={groups} selectedId={selectedId} onSelect={selectSession} onNew={() => selectSession(null)} />}
       details={selected?.details && detailsOpen
         ? <ChatDetails details={selected.details} onClose={() => setDetailsOpen(false)} />
         : undefined}

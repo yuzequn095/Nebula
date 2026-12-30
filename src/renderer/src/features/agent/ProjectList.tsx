@@ -4,7 +4,7 @@ import styles from './AgentList.module.css'
 
 type Props = {
   projects: readonly AgentProject[]
-  selectedId: string
+  selectedId: string | null
   onSelect: (id: string) => void
 }
 

@@ -1,11 +1,45 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import { ChatWorkspace } from './index'
+import type { ChatGroup } from './types'
+
+const groups: ChatGroup[] = [{
+  label: 'Today',
+  sessions: ['Retrieval baseline', 'Compare prompts'].map((title, index) => ({
+    id: String(index), title, preview: title, time: 'now', tone: 'neutral',
+    messages: [{ author: 'You', body: title }],
+    details: index === 0 ? { category: 'Experiment', title, subtasks: [] } : undefined
+  }))
+}]
+
+it('starts with New conversation and no sessions or date headings', () => {
+  render(<ChatWorkspace />)
+  const list = within(screen.getByLabelText('Chat sessions'))
+  expect(list.getAllByRole('button')).toEqual([list.getByRole('button', { name: 'New conversation' })])
+  expect(list.queryByRole('heading')).toBeNull()
+})
+
+it('shows the welcome heading and draft starters only outside a conversation', async () => {
+  const user = userEvent.setup()
+  render(<ChatWorkspace groups={groups} />)
+
+  const welcome = () => screen.getByRole('heading', { level: 1, name: 'Ask a model anything' })
+  const starters = () => screen.queryByLabelText('Draft starters')
+  expect(welcome()).toBeVisible()
+  expect(starters()).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
+  expect(screen.queryByRole('heading', { name: 'Ask a model anything' })).toBeNull()
+  expect(starters()).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  expect(welcome()).toBeVisible()
+  expect(starters()).toBeVisible()
+})
 
 it('opens and closes details while keeping the session selected', async () => {
   const user = userEvent.setup()
-  render(<ChatWorkspace />)
+  render(<ChatWorkspace groups={groups} />)
 
   await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
   await user.click(screen.getByRole('button', { name: 'Open details' }))

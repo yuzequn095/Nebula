@@ -1,4 +1,4 @@
-import type { AgentProject, AgentTask, PlanStep } from './types'
+import type { AgentProject, AgentTask, PlanStep } from '../types'
 
 export const projects: readonly AgentProject[] = [
   { id: 'nebula', name: 'Nebula', note: 'Desktop foundation' },

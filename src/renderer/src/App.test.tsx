@@ -14,26 +14,23 @@ describe('Nebula desktop shell', () => {
     expect(screen.getByRole('button', { name: 'Agent' })).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(screen.getByRole('heading', { name: 'Choose a task to inspect' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'No tasks yet' })).toBeVisible()
   })
 
-  it('keeps chat selection and draft while switching workspaces', async () => {
+  it('keeps the welcome draft while switching workspaces', async () => {
     const user = userEvent.setup()
     render(<App />)
 
-    await user.click(screen.getByRole('button', { name: /Retrieval baseline/ }))
+    expect(screen.getByRole('button', { name: 'New conversation' })).toBeVisible()
     const draft = screen.getByRole('textbox', { name: 'Message draft' })
     await user.type(draft, 'Keep this draft')
 
     await user.click(screen.getByRole('button', { name: 'Agent' }))
-    await user.click(screen.getByRole('button', { name: /Evaluate retrieval baseline/ }))
+    expect(screen.getByRole('heading', { name: 'No tasks yet' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Settings' }))
     await user.click(screen.getByRole('button', { name: 'Chat' }))
 
-    expect(screen.getByRole('heading', { name: 'Retrieval baseline' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Ask a model anything' })).toBeVisible()
     expect(screen.getByRole('textbox', { name: 'Message draft' })).toHaveValue('Keep this draft')
-
-    await user.click(screen.getByRole('button', { name: 'Agent' }))
-    expect(screen.getByRole('heading', { name: 'Evaluate retrieval baseline' })).toBeVisible()
   })
 })

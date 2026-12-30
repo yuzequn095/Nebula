@@ -14,7 +14,7 @@ export function Welcome({ prompts, onChoosePrompt }: Props) {
         <span />
       </div>
       <h1>Ask a model anything</h1>
-      <p>Explore ideas with local sample conversations. No service is connected yet.</p>
+      <p>Start a new conversation or choose a prompt to draft a message.</p>
       <div className={styles.quickGrid} aria-label="Draft starters">
         {prompts.map((prompt) => (
           <button type="button" key={prompt} onClick={() => onChoosePrompt(prompt)}>

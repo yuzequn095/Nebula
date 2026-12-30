@@ -4,17 +4,18 @@ import styles from './TaskView.module.css'
 
 type Props = {
   task?: AgentTask
+  hasTasks: boolean
   detailsOpen: boolean
   onToggleDetails: () => void
 }
 
-export function TaskView({ task, detailsOpen, onToggleDetails }: Props) {
+export function TaskView({ task, hasTasks, detailsOpen, onToggleDetails }: Props) {
   if (!task) {
     return (
       <div className={styles.emptyState}>
         <Sparkles size={23} strokeWidth={1.4} aria-hidden="true" />
-        <h1>Choose a task to inspect</h1>
-        <p>Projects and tasks use deterministic local data while execution is unavailable.</p>
+        <h1>{hasTasks ? 'Choose a task to inspect' : 'No tasks yet'}</h1>
+        <p>Task plans and progress will appear here.</p>
       </div>
     )
   }
@@ -23,7 +24,7 @@ export function TaskView({ task, detailsOpen, onToggleDetails }: Props) {
     <article className={styles.taskCard}>
       <header>
         <div>
-          <span className={styles.eyebrow}>{task.project} · fixed sample</span>
+          <span className={styles.eyebrow}>{task.project}</span>
           <h1>{task.title}</h1>
         </div>
         {task.details && (
