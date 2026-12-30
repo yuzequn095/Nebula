@@ -125,8 +125,7 @@ export function groupSessions(sessions: readonly ChatSession[], now: number): Ch
       id: session.id,
       title: sessionTitle(session),
       preview: snippet(last?.content ?? session.draft, 80),
-      time: date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }),
-      tone: session.requestId ? 'active' : session.error ? 'waiting' : last?.role === 'assistant' ? 'done' : 'neutral'
+      time: date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
     })
   }
   return [...groups.values()]

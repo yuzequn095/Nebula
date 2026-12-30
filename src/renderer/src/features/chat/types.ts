@@ -32,6 +32,5 @@ export type ChatGroup = {
     title: string
     preview: string
     time: string
-    tone: 'neutral' | 'active' | 'waiting' | 'done'
   }[]
 }

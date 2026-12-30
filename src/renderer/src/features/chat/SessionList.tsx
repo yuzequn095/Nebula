@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { MessageSquare } from 'lucide-react'
 import { NewConversationMenu } from './NewConversationMenu'
 import { WorkspaceContext } from '../../layouts/WorkspaceLayout'
 import type { ChatGroup } from './types'
@@ -35,12 +36,10 @@ export function SessionList({ groups, selectedId, onSelect, onNew }: Props) {
                   aria-pressed={selectedId === session.id}
                   onClick={() => onSelect(session.id)}
                 >
-                  <span className={`${styles.dot} ${styles[session.tone]}`} aria-hidden="true" />
-                  <span className={styles.sessionCopy}>
-                    <strong>{session.title}</strong>
-                    {session.preview && <small>{session.preview}</small>}
-                  </span>
+                  <MessageSquare size={16} aria-hidden="true" />
+                  <strong>{session.title}</strong>
                   <time>{session.time}</time>
+                  {session.preview && <small>{session.preview}</small>}
                 </button>
               ))}
             </div>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { SessionList } from './SessionList'
@@ -15,8 +15,7 @@ it('renders a supplied session group and keeps New available when the list is em
           id: 'sample',
           title: 'Sample session',
           preview: 'Sample preview',
-          time: '1d',
-          tone: 'done'
+          time: '15:08'
         }]
       }]}
       selectedId="sample"
@@ -26,7 +25,11 @@ it('renders a supplied session group and keeps New available when the list is em
   )
 
   expect(screen.getByRole('heading', { name: 'Earlier' })).toBeVisible()
-  await user.click(screen.getByRole('button', { name: /Sample session/, pressed: true }))
+  const row = screen.getByRole('button', { name: 'Sample session', pressed: true })
+  expect(row.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  expect(within(row).getByText('Sample preview')).toBeVisible()
+  expect(within(row).getByText('15:08')).toBeVisible()
+  await user.click(row)
   expect(onSelect).toHaveBeenCalledWith('sample')
 
   rerender(<SessionList groups={[]} selectedId={null} onSelect={onSelect} onNew={onNew} />)
