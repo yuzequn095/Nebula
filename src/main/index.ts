@@ -1,9 +1,15 @@
-import { app, BrowserWindow, nativeTheme } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme } from 'electron'
+import { join } from 'node:path'
+import { registerChatIpc } from './chatIpc'
 import { updateRunningIcon } from './appIcon'
 import { createWindow } from './window'
 
 app.whenReady().then(() => {
-  createWindow()
+  const script = app.isPackaged
+    ? join(process.resourcesPath, 'daedalus_chat.py')
+    : join(app.getAppPath(), 'scripts', 'daedalus_chat.py')
+  const trustWindow = registerChatIpc(ipcMain, script)
+  createWindow(trustWindow)
 
   const updateIcons = () => updateRunningIcon(BrowserWindow.getAllWindows())
   nativeTheme.on('updated', updateIcons)
@@ -11,7 +17,7 @@ app.whenReady().then(() => {
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
+      createWindow(trustWindow)
     }
   })
 })

@@ -7,6 +7,13 @@ export default defineConfig({
       sourcemap: true
     }
   },
+  preload: {
+    build: {
+      isolatedEntries: true,
+      externalizeDeps: false,
+      rolldownOptions: { output: { format: 'cjs', entryFileNames: 'index.cjs' } }
+    }
+  },
   renderer: {
     plugins: [react()]
   }

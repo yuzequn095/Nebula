@@ -1,3 +1,5 @@
+import type { ChatModel } from '../../../../shared/chat'
+
 export type ChatDetailsData = {
   category: string
   title: string
@@ -8,7 +10,6 @@ export type ChatDetailsData = {
   }[]
 }
 
-export type ChatModel = { family: string; id: string; name: string }
 export type ChatMessage =
   | { id: string; role: 'user'; content: string }
   | { id: string; role: 'assistant'; content: string; modelName: string }

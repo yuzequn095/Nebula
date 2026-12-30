@@ -1,4 +1,5 @@
-import type { ChatGroup, ChatModel, ChatSession } from './types'
+import type { ChatModel } from '../../../../shared/chat'
+import type { ChatGroup, ChatSession } from './types'
 
 export type ChatState = {
   sessions: readonly ChatSession[]
