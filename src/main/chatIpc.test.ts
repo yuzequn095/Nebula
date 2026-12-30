@@ -127,6 +127,37 @@ it('allows one send at a time and releases only the two operation results', asyn
   expect(run).toHaveBeenLastCalledWith('fixed.py', { op: 'models' }, expect.anything())
 })
 
+it('passes empty and multi-family catalogs in order with only public fields', async () => {
+  const { event, models } = setup()
+  const entries = [
+    { family: 'Beta', id: 'beta/first', name: 'First' },
+    { family: 'Alpha', id: 'alpha/second', name: 'Second' },
+    { family: 'Beta', id: 'beta/third', name: 'Third' }
+  ]
+  for (const catalog of [[], entries]) {
+    run.mockResolvedValueOnce({ ok: true, value: catalog.map(m => ({ ...m, binding: 'private' })) })
+    expect(await models(event)).toEqual({ ok: true, value: catalog })
+  }
+})
+
+it('rejects the whole catalog for duplicates, invalid entries or unsendable IDs', async () => {
+  const { event, models, send } = setup()
+  const model = { family: 'Example', id: 'family/model', name: 'Model' }
+  const failure = { ok: false, error: 'bridge' }
+  for (const value of [
+    null, {}, [null], [model, { ...model, name: 'Duplicate' }],
+    [model, { ...model, id: 'other/valid', family: '  ' }], [{ ...model, name: 1 }]
+  ]) {
+    run.mockResolvedValueOnce({ ok: true, value })
+    expect(await models(event)).toEqual(failure)
+  }
+  for (const id of ['invalid', 'family/one/two', 'f/' + 'a'.repeat(127), 123]) {
+    run.mockResolvedValueOnce({ ok: true, value: [{ ...model, id }] })
+    expect(await models(event)).toEqual(failure)
+    expect(await send(event, { ...request, modelId: id })).toEqual(invalid)
+  }
+})
+
 it('distinguishes malformed successes from explicitly blank replies', async () => {
   const { event, send } = setup()
   for (const value of [

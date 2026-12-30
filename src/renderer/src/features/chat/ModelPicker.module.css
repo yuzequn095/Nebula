@@ -1,3 +1,8 @@
+.picker {
+  min-width: 0;
+  margin-left: -5px;
+}
+
 .trigger,
 .menu button,
 .notice button {
@@ -13,7 +18,17 @@
 }
 
 .trigger {
-  margin-left: -5px;
+  max-width: 100%;
+}
+
+.trigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.picker svg {
+  flex-shrink: 0;
 }
 
 .trigger:disabled {
@@ -28,13 +43,12 @@
   background: var(--accent-soft);
 }
 
-/* Keep the draft visible and allow the two menus to wrap at narrow widths. */
+/* Keep both levels above the draft, even when a catalog needs scrolling. */
 .popup {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 9px;
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
   gap: 5px;
   max-width: calc(100% - 18px);
@@ -49,14 +63,25 @@
   box-shadow: var(--shadow);
 }
 
-.menu button {
-  justify-content: space-between;
-  min-width: 140px;
-  min-height: 36px;
+.menu {
+  width: 152px;
+  min-width: 0;
+  max-height: min(280px, 45vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.menu + .menu button {
-  min-width: 168px;
+.menu + .menu {
+  width: 180px;
+}
+
+.menu button {
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  padding-block: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .notice {

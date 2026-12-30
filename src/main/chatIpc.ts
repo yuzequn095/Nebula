@@ -9,10 +9,13 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function validModelId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 128 && /^[\w.-]+\/[\w.-]+$/.test(value)
+}
+
 function validRequest(value: unknown): value is ChatRequest {
-  if (!record(value) || Object.keys(value).length !== 2 ||
-      typeof value.modelId !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(value.modelId) ||
-      value.modelId.length > 128 || !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
+  if (!record(value) || Object.keys(value).length !== 2 || !validModelId(value.modelId) ||
+      !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
     return false
   }
 
@@ -34,11 +37,18 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatMod
   if (result.ok !== true) return bridgeError
   const value = result.value
   if (op === 'models') {
-    if (!Array.isArray(value) || value.length !== 1 || !record(value[0])) return bridgeError
-    const { id, name, family } = value[0]
-    if (typeof id !== 'string' || typeof name !== 'string' || typeof family !== 'string' ||
-        !id.trim() || !name.trim() || !family.trim()) return bridgeError
-    return { ok: true, value: [{ id, name, family }] }
+    if (!Array.isArray(value)) return bridgeError
+    const models: ChatModel[] = []
+    const ids = new Set<string>()
+    for (const entry of value) {
+      if (!record(entry)) return bridgeError
+      const { id, name, family } = entry
+      if (!validModelId(id) || ids.has(id) || typeof name !== 'string' || !name.trim() ||
+          typeof family !== 'string' || !family.trim()) return bridgeError
+      ids.add(id)
+      models.push({ id, name, family })
+    }
+    return { ok: true, value: models }
   }
   if (!record(value) || typeof value.content !== 'string') return bridgeError
   const { content, finish_reason } = value
