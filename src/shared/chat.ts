@@ -1,6 +1,15 @@
-export type ChatModel = { id: string; family: string; name: string }
-export type ChatRequest = {
+export type ChatOption = {
+  bindingId: string
+  familyId: string
+  familyName: string
   modelId: string
+  modelName: string
+  serviceId: string
+  serviceName: string
+}
+
+export type ChatRequest = {
+  bindingId: string
   messages: { role: 'user' | 'assistant'; content: string }[]
 }
 export type ChatReply = { content: string; finish_reason?: string | null }
@@ -12,6 +21,6 @@ export type ChatError = typeof chatErrors[number]
 export type ChatResult<T> = { ok: true; value: T } | { ok: false; error: ChatError }
 
 export interface ChatClient {
-  listModels(): Promise<ChatResult<ChatModel[]>>
+  listModels(): Promise<ChatResult<ChatOption[]>>
   send(request: ChatRequest): Promise<ChatResult<ChatReply>>
 }

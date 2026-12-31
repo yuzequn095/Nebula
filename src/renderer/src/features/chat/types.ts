@@ -1,4 +1,4 @@
-import type { ChatError, ChatModel } from '../../../../shared/chat'
+import type { ChatError, ChatOption } from '../../../../shared/chat'
 
 export type ChatDetailsData = {
   category: string
@@ -18,7 +18,7 @@ export type ChatSession = {
   id: string
   updatedAt: number
   draft: string
-  model: ChatModel | null
+  model: ChatOption | null
   requestId: string | null
   error?: ChatError
   messages: readonly ChatMessage[]

@@ -1,8 +1,8 @@
 import type { ChatError } from '../../../../shared/chat'
 
 export const errorMessage: Record<ChatError, string> = {
-  configuration: 'Check that Python and Daedalus Gateway are installed and configured, then retry.',
-  binding: 'Check the model registration and local binding in Daedalus, then retry.',
+  configuration: 'Check your Python setup and update Daedalus Gateway to a version with chat options.',
+  binding: 'Check the model and service registrations in Daedalus, then retry.',
   unavailable: 'Check that the model service is running and the selected model is loaded, then retry.',
   timeout: 'The model timed out. Check the local server before retrying.',
   context: 'This chat exceeds the context limit. Shorten your message or start a new chat.',

@@ -1,22 +1,24 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Box, Check, ChevronRight, ChevronUp } from 'lucide-react'
-import type { ChatClient, ChatError, ChatModel } from '../../../../shared/chat'
+import type { ChatClient, ChatError, ChatOption } from '../../../../shared/chat'
 import { errorMessage } from './errors'
 import styles from './ModelPicker.module.css'
 
 type Props = {
   client: ChatClient
   disabled: boolean
-  model: ChatModel | null
-  onSelect: (model: ChatModel) => void
+  sessionId: string | null
+  model: ChatOption | null
+  onSelect: (model: ChatOption) => void
+  onRefresh: (options: ChatOption[]) => void
 }
 
-function groupModels(models: ChatModel[]) {
-  const groups = new Map<string, ChatModel[]>()
+function groupModels(models: ChatOption[]) {
+  const groups = new Map<string, ChatOption[]>()
   for (const model of models) {
-    const family = groups.get(model.family)
+    const family = groups.get(model.familyId)
     if (family) family.push(model)
-    else groups.set(model.family, [model])
+    else groups.set(model.familyId, [model])
   }
   return groups
 }
@@ -30,7 +32,7 @@ function moveInMenu(event: KeyboardEvent<HTMLDivElement>) {
   items[(index + step + items.length) % items.length]?.focus()
 }
 
-export function ModelPicker({ client, disabled, model, onSelect }: Props) {
+export function ModelPicker({ client, disabled, sessionId, model, onSelect, onRefresh }: Props) {
   const trigger = useRef<HTMLButtonElement>(null)
   const expandedButton = useRef<HTMLButtonElement>(null)
   const menuId = useId()
@@ -38,33 +40,54 @@ export function ModelPicker({ client, disabled, model, onSelect }: Props) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ChatError>()
-  const [groups, setGroups] = useState<Map<string, ChatModel[]>>()
+  const [groups, setGroups] = useState<Map<string, ChatOption[]>>()
+  const generation = useRef(0)
+  const pending = useRef(Promise.resolve())
+  const expandedOptions = expanded ? groups?.get(expanded) : undefined
 
-  async function load() {
-    if (loading || groups?.size) return
+  useLayoutEffect(() => {
+    setOpen(false)
+    setExpanded(null)
+    return () => { generation.current++ }
+  }, [sessionId, client, disabled])
+
+  function load() {
+    const current = ++generation.current
     trigger.current?.focus()
     setLoading(true)
     setError(undefined)
     setGroups(undefined)
-    try {
-      const result = await client.listModels()
-      if (!result.ok) setError(result.error)
-      else setGroups(groupModels(result.value))
-    } catch {
-      setError('bridge')
-    } finally {
-      setLoading(false)
-    }
+
+    // IPC accepts one lookup at a time. Reopening waits for a dismissed
+    // request to finish, then queries the current catalog from scratch.
+    pending.current = pending.current.then(async () => {
+      if (current !== generation.current) return
+      try {
+        const result = await client.listModels()
+        if (current !== generation.current) return
+        if (!result.ok) setError(result.error)
+        else {
+          setGroups(groupModels(result.value))
+          onRefresh(result.value)
+        }
+      } catch {
+        if (current === generation.current) setError('bridge')
+      } finally {
+        if (current === generation.current) setLoading(false)
+      }
+    })
   }
 
   function close() {
+    generation.current++
     setExpanded(null)
     setOpen(false)
   }
 
   function show() {
+    if (open) return
     setOpen(true)
-    void load()
+    load()
   }
 
   return (
@@ -90,7 +113,7 @@ export function ModelPicker({ client, disabled, model, onSelect }: Props) {
         className={styles.trigger}
         ref={trigger}
         disabled={disabled}
-        title={disabled && !model ? 'Create a chat to select a model' : undefined}
+        title={disabled && !model ? 'Create a chat to select a model' : model?.modelName}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -103,7 +126,7 @@ export function ModelPicker({ client, disabled, model, onSelect }: Props) {
         }}
       >
         <Box size={15} aria-hidden="true" />
-        <span>{model?.name ?? 'Select model'}</span>
+        <span>{model?.modelName ?? 'Select model'}</span>
         <ChevronUp size={13} aria-hidden="true" />
       </button>
       {open && (
@@ -119,44 +142,51 @@ export function ModelPicker({ client, disabled, model, onSelect }: Props) {
           )}
           {groups && groups.size > 0 && (
             <div role="menu" aria-label="Model family" className={styles.menu} onKeyDown={moveInMenu}>
-              {Array.from(groups.keys(), (family, index) => (
+              {Array.from(groups, ([familyId, options], index) => (
                 <button
-                  key={family}
-                  ref={expanded === family ? expandedButton : null}
+                  key={familyId}
+                  ref={expanded === familyId ? expandedButton : null}
                   type="button"
                   role="menuitem"
                   aria-haspopup="menu"
-                  aria-expanded={expanded === family}
+                  aria-expanded={expanded === familyId}
                   autoFocus={index === 0}
-                  onClick={() => setExpanded(expanded === family ? null : family)}
+                  onClick={() => setExpanded(expanded === familyId ? null : familyId)}
                   onKeyDown={event => {
                     if (event.key === 'ArrowRight') {
                       event.preventDefault()
-                      setExpanded(family)
+                      setExpanded(familyId)
                     }
                   }}
                 >
-                  {family}
+                  {options[0].familyName}
                   <ChevronRight size={15} aria-hidden="true" />
                 </button>
               ))}
             </div>
           )}
-          {groups && expanded && (
-            <div key={expanded} role="menu" aria-label={expanded} className={styles.menu} onKeyDown={moveInMenu}>
-              {groups.get(expanded)?.map((option, index) => (
+          {expandedOptions && (
+            <div
+              key={expanded}
+              role="menu"
+              aria-label={expandedOptions[0].familyName}
+              className={styles.menu}
+              onKeyDown={moveInMenu}
+            >
+              {expandedOptions.map((option, index) => (
                 <button
-                  key={option.id}
+                  key={option.bindingId}
                   type="button"
                   role="menuitem"
+                  aria-current={option.bindingId === model?.bindingId}
                   autoFocus={index === 0}
                   onClick={() => {
                     close()
                     onSelect(option)
                   }}
                 >
-                  {option.name}
-                  {option.id === model?.id && <Check size={15} aria-hidden="true" />}
+                  {option.modelName}
+                  {option.bindingId === model?.bindingId && <Check size={15} aria-hidden="true" />}
                 </button>
               ))}
             </div>

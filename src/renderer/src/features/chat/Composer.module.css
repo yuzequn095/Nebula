@@ -55,8 +55,14 @@
   color: var(--muted);
 }
 
+.reselect {
+  margin-right: auto;
+  font-size: 12px;
+}
+
 .send {
   display: grid;
+  flex: none;
   place-items: center;
   width: 32px;
   height: 32px;
