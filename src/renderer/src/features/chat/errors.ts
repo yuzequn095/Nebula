@@ -1,7 +1,7 @@
 import type { ChatError } from '../../../../shared/chat'
 
 export const errorMessage: Record<ChatError, string> = {
-  configuration: 'Check NEBULA_PYTHON, NEBULA_DAEDALUS_ROOT and the Gateway dependencies, then restart Nebula.',
+  configuration: 'Check that Python and Daedalus Gateway are installed and configured, then retry.',
   binding: 'Check the model registration and local binding in Daedalus, then retry.',
   unavailable: 'Check that the model service is running and the selected model is loaded, then retry.',
   timeout: 'The model timed out. Check the local server before retrying.',
