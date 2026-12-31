@@ -24,12 +24,16 @@ Use Python 3.10+ with the [Daedalus Gateway dependencies](https://github.com/yuz
 llama serve -hf Qwen/Qwen3-1.7B-GGUF:Q8_0 --host 127.0.0.1 --port 9931 --alias qwen3-local --ctx-size 4096 --parallel 1
 ```
 
-Wait for `/health` to report `ok` and `/v1/models` to show the Q8_0 model loaded with alias `qwen3-local`. From Nebula, set both absolute paths in the shell that starts Electron. This example assumes sibling checkouts and Python 3.10.
+For model selection, keep the trusted `Nebula` and `Daedalus` checkouts side by side. Double-click `release\win-unpacked\Nebula.exe` or run `npm run dev`. Nebula finds the sibling Gateway relative to its own files and uses the Windows Python launcher to locate Python 3.10, falling back to the default Python 3 if it is 3.10 or newer. Discovery runs on demand and leaves Windows settings unchanged.
+
+For sending, wait for `/health` to report `ok` and `/v1/models` to show the Q8_0 model loaded with alias `qwen3-local`. Nebula does not start or stop the model service.
+
+If you move the app, use a virtual environment, or keep the Gateway elsewhere, set the relevant absolute path before launching Nebula. Each setting overrides its own discovery step. The following example runs from the Nebula checkout.
 
 ```powershell
 $env:NEBULA_DAEDALUS_ROOT = (Resolve-Path ..\Daedalus).Path
 $env:NEBULA_PYTHON = py -3.10 -c "import sys; print(sys.executable)"
-npm run dev
+& .\release\win-unpacked\Nebula.exe
 ```
 
 Choose **New → Chat** (Ctrl+N or ⌘N opens the menu), then **Select model → Qwen → Qwen3-1.7B**. Enter sends and Shift+Enter adds a line. The picker reads registrations offline. Each send calls Daedalus once with that chat’s completed turns and the new message. Only one request runs at a time and replies appear as non-streaming text. Chats, drafts and model choices stay in window memory and clear on reload or restart.

@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { isAbsolute } from 'node:path'
 import { TextDecoder } from 'node:util'
+import { findDaedalus, findPython } from './chatRuntime'
 
 const maxBytes = 4 * 1024 * 1024
 const timeoutMs = 210_000 // Gateway allows 180 seconds for the read alone.
@@ -8,8 +9,9 @@ const failed = { ok: false, error: 'bridge' }
 const unconfigured = { ok: false, error: 'configuration' }
 
 export async function runChatProcess(script: string, request: unknown, signal: AbortSignal): Promise<unknown> {
-  const { NEBULA_PYTHON: python, NEBULA_DAEDALUS_ROOT: root } = process.env
-  if (!python || !root || !isAbsolute(python) || !isAbsolute(root)) return unconfigured
+  const root = process.env.NEBULA_DAEDALUS_ROOT ?? findDaedalus(script)
+  const override = process.env.NEBULA_PYTHON
+  if (!root || !isAbsolute(root) || (override !== undefined && !isAbsolute(override))) return unconfigured
   if (signal.aborted) return failed
 
   let input: string
@@ -24,10 +26,14 @@ export async function runChatProcess(script: string, request: unknown, signal: A
   try {
     // Keep user-site packages available without inheriting tokens or Python path overrides.
     const { SYSTEMROOT, USERPROFILE, LOCALAPPDATA, APPDATA, HOME, TEMP, TMP } = process.env
+    const env = { SYSTEMROOT, USERPROFILE, LOCALAPPDATA, APPDATA, HOME, TEMP, TMP }
+    const python = override ?? await findPython(env, signal)
+    if (signal.aborted) return failed
+    if (!python) return unconfigured
     child = spawn(python, ['-B', '-X', 'utf8', script], {
       shell: false,
       windowsHide: true,
-      env: { SYSTEMROOT, USERPROFILE, LOCALAPPDATA, APPDATA, HOME, TEMP, TMP, NEBULA_DAEDALUS_ROOT: root }
+      env: { ...env, NEBULA_DAEDALUS_ROOT: root }
     })
   } catch {
     return unconfigured

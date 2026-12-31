@@ -3,9 +3,11 @@ import { resolve } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { runChatProcess } from './chatProcess'
+import { findDaedalus, findPython } from './chatRuntime'
 
 const spawn = vi.hoisted(() => vi.fn())
 vi.mock('node:child_process', () => ({ spawn }))
+vi.mock('./chatRuntime', () => ({ findDaedalus: vi.fn(), findPython: vi.fn() }))
 
 const python = resolve('Python 目录/python.exe')
 const root = resolve('模型目录/Daedalus repo')
@@ -21,6 +23,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.useRealTimers()
   spawn.mockReset()
+  vi.mocked(findDaedalus).mockReset()
+  vi.mocked(findPython).mockReset()
 })
 
 function start() {
@@ -54,6 +58,48 @@ it('uses a fixed script and UTF-8 stdin, waits for close and reassembles split c
   await expect(result).resolves.toEqual(reply)
   controller.abort()
   expect(child.kill).not.toHaveBeenCalled()
+})
+
+it('uses discovered paths for a desktop launch without exporting them to the parent', async () => {
+  vi.stubEnv('NEBULA_PYTHON', undefined)
+  vi.stubEnv('NEBULA_DAEDALUS_ROOT', undefined)
+  vi.mocked(findDaedalus).mockReturnValue(root)
+  vi.mocked(findPython).mockResolvedValue(python)
+  const { child, result } = start()
+  await vi.waitFor(() => expect(spawn).toHaveBeenCalledOnce())
+  expect(findDaedalus).toHaveBeenCalledWith(script)
+  expect(spawn).toHaveBeenCalledWith(python, ['-B', '-X', 'utf8', script], expect.objectContaining({
+    env: expect.objectContaining({ NEBULA_DAEDALUS_ROOT: root })
+  }))
+  expect(process.env.NEBULA_PYTHON).toBeUndefined()
+  expect(process.env.NEBULA_DAEDALUS_ROOT).toBeUndefined()
+  child.stdout.write('{"ok":true}')
+  child.emit('close', 0)
+  await expect(result).resolves.toEqual({ ok: true })
+})
+
+it('respects individual overrides and avoids starting the bridge after a reload during discovery', async () => {
+  vi.stubEnv('NEBULA_PYTHON', undefined)
+  vi.mocked(findPython).mockResolvedValue(python)
+  const controller = new AbortController()
+  const pending = runChatProcess(script, request, controller.signal)
+  controller.abort()
+  await expect(pending).resolves.toEqual({ ok: false, error: 'bridge' })
+  expect(findPython).toHaveBeenCalledOnce()
+  expect(findDaedalus).not.toHaveBeenCalled()
+  expect(spawn).not.toHaveBeenCalled()
+})
+
+it('does not silently replace explicit paths or launch when discovery fails', async () => {
+  const run = () => runChatProcess(script, request, new AbortController().signal)
+  vi.stubEnv('NEBULA_DAEDALUS_ROOT', 'relative')
+  await expect(run()).resolves.toMatchObject({ error: 'configuration' })
+  expect(findDaedalus).not.toHaveBeenCalled()
+  vi.stubEnv('NEBULA_DAEDALUS_ROOT', undefined)
+  await expect(run()).resolves.toMatchObject({ error: 'configuration' })
+  expect(findDaedalus).toHaveBeenCalledOnce()
+  expect(findPython).not.toHaveBeenCalled()
+  expect(spawn).not.toHaveBeenCalled()
 })
 
 it('rejects missing or relative paths, prior cancellation and oversized input without spawning', async () => {
