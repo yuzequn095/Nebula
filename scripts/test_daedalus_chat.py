@@ -1,5 +1,6 @@
 """Offline bridge checks using only the Python standard library."""
 
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -19,24 +20,32 @@ class HttpStatusError(HttpError):
 httpx = SimpleNamespace(HTTPError=HttpError, HTTPStatusError=HttpStatusError, TimeoutException=TimeoutError)
 
 
+@dataclass(frozen=True)
+class ChatOption:
+    binding_id: str
+    family_id: str
+    family_name: str
+    model_id: str
+    model_name: str
+    service_id: str
+    service_name: str
+
+
+qwen = ChatOption(
+    "qwen3-1.7b-llama-cpp", "qwen/qwen3", "Qwen3", "qwen/qwen3-1.7b", "Qwen3-1.7B", "llama-cpp", "llama.cpp"
+)
+other = ChatOption("Lab:β #2", "F", "Test family", "M", "Example", "S", "Offline fixture")
+
+
 class BridgeTest(unittest.TestCase):
     def setUp(self):
-        self.module = Mock()
-        self.binding = self.module.load_binding_registry.return_value.get_binding
-        self.binding.return_value = SimpleNamespace(
-            id="qwen3-1.7b-llama-cpp", model_id="qwen/qwen3-1.7b", endpoint="private", service_model_id="alias"
-        )
-        registry = self.module.load_registry.return_value
-        registry.get_model.return_value = SimpleNamespace(
-            id="qwen/qwen3-1.7b", name="Qwen3-1.7B", family_id="qwen/qwen3"
-        )
-        registry.list_families.return_value = (
-            SimpleNamespace(id="other"), SimpleNamespace(id="qwen/qwen3", name="Qwen3")
-        )
-        self.chat = self.module.Gateway.return_value.chat
+        self.chat = Mock()
+        self.list_options = Mock(return_value=(other, qwen))
+        self.gateway = SimpleNamespace(chat=self.chat, list_chat_options=self.list_options)
+        self.module = SimpleNamespace(Gateway=Mock(return_value=self.gateway))
         self.request = {
             "op": "send",
-            "modelId": "qwen/qwen3-1.7b",
+            "bindingId": other.binding_id,
             "messages": [
                 {"role": "user", "content": " First question\n"},
                 {"role": "assistant", "content": "上一条回答"},
@@ -49,25 +58,39 @@ class BridgeTest(unittest.TestCase):
             return bridge.handle(request)
 
     def test_offline_catalog(self):
-        registry = self.module.load_registry.return_value
-        registry.list_models.return_value = (
-            SimpleNamespace(id="other/model", name="Other", family_id="other"),
-            registry.get_model.return_value,
+        self.list_options.return_value = (
+            SimpleNamespace(**vars(qwen), endpoint="private", service_model_id="alias"),
         )
         self.assertEqual(self.handle({"op": "models"}), {
-            "ok": True, "value": [{"family": "Qwen", "id": "qwen/qwen3-1.7b", "name": "Qwen3-1.7B"}]
+            "ok": True, "value": [{
+                "bindingId": "qwen3-1.7b-llama-cpp", "familyId": "qwen/qwen3", "familyName": "Qwen3",
+                "modelId": "qwen/qwen3-1.7b", "modelName": "Qwen3-1.7B",
+                "serviceId": "llama-cpp", "serviceName": "llama.cpp",
+            }]
         })
-        self.binding.assert_called_once_with("qwen3-1.7b-llama-cpp")
-        registry.get_model.assert_called_once_with("qwen/qwen3-1.7b")
-        self.module.Gateway.assert_not_called()
+        self.module.Gateway.assert_called_once_with()
+        self.list_options.assert_called_once_with()
+        self.chat.assert_not_called()
+
+    def test_each_lookup_reflects_the_current_options_in_gateway_order(self):
+        added = replace(other, binding_id="New", model_id="other", model_name="New model")
+        self.list_options.side_effect = [(), (other, added, qwen), (replace(added, model_name="Renamed"),)]
+        self.assertEqual(self.handle({"op": "models"}), {"ok": True, "value": []})
+        catalog = self.handle({"op": "models"})["value"]
+        self.assertEqual([item["bindingId"] for item in catalog], [other.binding_id, "New", qwen.binding_id])
+        self.assertEqual(self.handle({"op": "models"})["value"], [{**catalog[1], "modelName": "Renamed"}])
+        self.chat.assert_not_called()
 
     def test_exact_history_and_binding(self):
+        self.list_options.return_value = (replace(other, model_name="Renamed"), qwen)
         self.chat.return_value = SimpleNamespace(content="答复\n", finish_reason="length")
         self.assertEqual(self.handle(self.request), {
             "ok": True, "value": {"content": "答复\n", "finish_reason": "length"}
         })
+        self.module.Gateway.assert_called_once_with()
+        self.list_options.assert_called_once_with()
         self.chat.assert_called_once_with(
-            binding_id="qwen3-1.7b-llama-cpp",
+            binding_id="Lab:β #2",
             messages=[
                 {"role": "user", "content": " First question\n"},
                 {"role": "assistant", "content": "上一条回答"},
@@ -95,45 +118,47 @@ class BridgeTest(unittest.TestCase):
                 self.assertEqual(self.handle(self.request), {"ok": False, "error": code})
                 self.chat.assert_called_once()
 
-    def test_only_allowlisted_ids_reach_the_registries(self):
-        for model_id in ("other/model", "qwen/qwen3-8b", "qwen3-1.7b-llama-cpp", "qwen3-local"):
-            self.assertEqual(self.handle(dict(self.request, modelId=model_id))["error"], "binding")
-        for model_id in (None, [], {}, 123):
-            self.assertEqual(self.handle(dict(self.request, modelId=model_id))["error"], "invalid")
-        self.module.load_registry.assert_not_called()
-        self.module.Gateway.assert_not_called()
+    def test_only_exact_current_binding_ids_can_send(self):
+        for binding_id in (other.binding_id.lower(), other.binding_id + " ", other.model_id, "not-listed"):
+            self.assertEqual(self.handle(dict(self.request, bindingId=binding_id))["error"], "binding")
+        self.list_options.return_value = (replace(other, binding_id="replacement"),)
+        self.assertEqual(self.handle(self.request)["error"], "binding")
+        self.list_options.return_value = ()
+        self.assertEqual(self.handle(self.request)["error"], "binding")
+        self.chat.assert_not_called()
 
-    def test_catalog_and_send_both_require_matching_registrations(self):
-        registry = self.module.load_registry.return_value
-        binding = self.binding.return_value
-        model = registry.get_model.return_value
-        families = registry.list_families.return_value
-        for bad_binding, bad_model, known_families in (
-            (None, model, families),
-            (SimpleNamespace(id="other-binding", model_id=model.id), model, families),
-            (SimpleNamespace(id=binding.id, model_id="other/model"), model, families),
-            (binding, None, families),
-            (binding, SimpleNamespace(id="other/model", name="Other", family_id=model.family_id), families),
-            (binding, SimpleNamespace(id=model.id, name=model.name, family_id="other"), families),
-            (binding, model, ()),
+    def test_rejects_invalid_catalogs_for_lookup_and_send(self):
+        for options in (
+            None, (other, None), (other, replace(other, model_name="Duplicate ID")),
+            (other, replace(qwen, family_name=" ")), (other, replace(qwen, service_id=None)),
+            (other, replace(qwen, binding_id="x" * 257)),
         ):
-            with self.subTest(binding=bad_binding, model=bad_model, families=known_families):
-                self.binding.return_value = bad_binding
-                registry.get_model.return_value = bad_model
-                registry.list_families.return_value = known_families
+            with self.subTest(options=options):
+                self.list_options.return_value = options
                 for request in ({"op": "models"}, self.request):
-                    self.assertEqual(self.handle(request), {"ok": False, "error": "binding"})
-        self.module.Gateway.assert_not_called()
+                    self.assertEqual(self.handle(request), {"ok": False, "error": "bridge"})
+        self.chat.assert_not_called()
+
+    def test_older_gateway_without_chat_options_never_sends(self):
+        del self.gateway.list_chat_options
+        for request in ({"op": "models"}, self.request):
+            self.assertEqual(self.handle(request), {"ok": False, "error": "configuration"})
+        self.chat.assert_not_called()
 
     def test_rejects_extra_fields_and_bad_history(self):
+        for binding_id in (None, [], {}, 123, "", "  ", "x" * 257):
+            self.assertEqual(self.handle(dict(self.request, bindingId=binding_id))["error"], "invalid")
         for request in (
             {"op": "models", "path": "other"},
+            {"op": "send", "modelId": other.model_id, "messages": self.request["messages"]},
+            dict(self.request, modelId=other.model_id),
             dict(self.request, messages=[]),
             dict(self.request, messages=[{"role": "user", "content": "  "}]),
             dict(self.request, messages=[{"role": "system", "content": "text"}]),
             dict(self.request, messages=[{"role": "user", "content": "text", "id": "extra"}]),
         ):
             self.assertEqual(self.handle(request)["error"], "invalid")
+        self.module.Gateway.assert_not_called()
         self.chat.assert_not_called()
 
     def test_missing_configuration(self):

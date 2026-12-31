@@ -4,41 +4,136 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { ChatClient, ChatReply, ChatResult } from '../../../../shared/chat'
 import { ChatWorkspace } from './index'
+import { model, other, sibling } from './chatOptions.fixture'
 
-const model = { family: 'Qwen', id: 'qwen/qwen3-1.7b', name: 'Qwen3-1.7B' }
 const draft = () => screen.getByRole('textbox', { name: 'Message draft' })
 const submit = () => screen.getByRole('button', { name: 'Send message' })
 
 function setup(catalog = [model]) {
   const user = userEvent.setup()
   const send = vi.fn<ChatClient['send']>().mockResolvedValue({ ok: true, value: { content: 'Done' } })
-  const client: ChatClient = { listModels: async () => ({ ok: true, value: catalog }), send }
+  const listModels = vi.fn<ChatClient['listModels']>().mockResolvedValue({ ok: true, value: catalog })
+  const client: ChatClient = { listModels, send }
   render(<StrictMode><ChatWorkspace client={client} /></StrictMode>)
 
   async function createChat(choice = model) {
     await user.click(screen.getByRole('button', { name: 'New conversation' }))
     await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
     await user.click(screen.getByRole('button', { name: 'Select model' }))
-    await user.click(await screen.findByRole('menuitem', { name: choice.family }))
-    await user.click(screen.getByRole('menuitem', { name: choice.name }))
+    await user.click(await screen.findByRole('menuitem', { name: choice.familyName }))
+    await user.click(screen.getByRole('menuitem', { name: choice.modelName }))
   }
 
-  return { user, send, createChat }
+  return { user, send, listModels, createChat }
 }
 
 it('sends the chosen ID from a second family and restores the choice per chat', async () => {
-  const other = { family: 'Example', id: 'example/local', name: 'Local' }
-  const { user, send, createChat } = setup([model, { ...model, id: 'qwen/test', name: 'Test' }, other])
+  const { user, send, createChat } = setup([model, sibling, other])
   await createChat(other)
   expect(draft()).toHaveFocus()
   await user.type(draft(), 'First{Enter}')
   expect(send).toHaveBeenCalledExactlyOnceWith({
-    modelId: other.id, messages: [{ role: 'user', content: 'First' }]
+    bindingId: other.bindingId, messages: [{ role: 'user', content: 'First' }]
   })
   await createChat()
-  expect(screen.getByRole('button', { name: model.name })).toBeVisible()
+  expect(screen.getByRole('button', { name: model.modelName })).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'First' }))
-  expect(screen.getByRole('button', { name: other.name })).toBeVisible()
+  expect(screen.getByRole('button', { name: other.modelName })).toBeVisible()
+})
+
+it('refreshes names by binding without rewriting replies or silently following a replacement', async () => {
+  const { user, createChat, send, listModels } = setup()
+  await createChat()
+  await user.type(draft(), 'First{Enter}')
+  await user.type(draft(), 'Follow up')
+  const renamed = { ...model, familyName: 'Revised family', modelName: 'Revised name' }
+  listModels.mockResolvedValueOnce({ ok: true, value: [renamed, other] })
+  await user.click(screen.getByRole('button', { name: model.modelName }))
+  await user.click(await screen.findByRole('menuitem', { name: renamed.familyName }))
+  expect(screen.getByRole('menuitem', { name: renamed.modelName })).toHaveAttribute('aria-current', 'true')
+  await user.keyboard('{Escape}')
+  expect(screen.getAllByRole('article')[1]).toHaveTextContent(model.modelName)
+  expect(draft()).toHaveValue('Follow up')
+
+  const replacement = { ...renamed, bindingId: 'different' }
+  listModels.mockResolvedValueOnce({ ok: true, value: [replacement] })
+  await user.click(screen.getByRole('button', { name: renamed.modelName }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/select a model again/i)
+  expect(screen.getByRole('button', { name: 'Select model' })).toBeVisible()
+  expect(submit()).toBeDisabled()
+  expect(send).toHaveBeenCalledOnce()
+  await user.click(screen.getByRole('menuitem', { name: renamed.familyName }))
+  await user.click(screen.getByRole('menuitem', { name: renamed.modelName }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(draft()).toHaveValue('Follow up')
+  await user.click(submit())
+  expect(send).toHaveBeenLastCalledWith({
+    bindingId: replacement.bindingId,
+    messages: [
+      { role: 'user', content: 'First' }, { role: 'assistant', content: 'Done' },
+      { role: 'user', content: 'Follow up' }
+    ]
+  })
+})
+
+it('requires an explicit new selection when a binding disappears before sending', async () => {
+  const { user, createChat, send, listModels } = setup()
+  send.mockResolvedValueOnce({ ok: false, error: 'binding' })
+  await createChat()
+  await user.type(draft(), 'Question{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent(/select a model again/i)
+  expect(draft()).toHaveValue('Question')
+  expect(submit()).toBeDisabled()
+  listModels.mockResolvedValueOnce({ ok: true, value: [other] })
+  await user.click(screen.getByRole('button', { name: 'Select model' }))
+  await user.click(await screen.findByRole('menuitem', { name: other.familyName }))
+  await user.click(screen.getByRole('menuitem', { name: other.modelName }))
+  expect(send).toHaveBeenCalledOnce()
+  await user.keyboard('{Enter}')
+  expect(send).toHaveBeenNthCalledWith(2, {
+    bindingId: other.bindingId, messages: [{ role: 'user', content: 'Question' }]
+  })
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+})
+
+it('preserves a choice through a failed lookup but invalidates it on an empty catalog', async () => {
+  const { user, createChat, listModels } = setup()
+  await createChat()
+  await user.type(draft(), 'Still editing')
+  listModels.mockResolvedValueOnce({ ok: false, error: 'bridge' })
+    .mockResolvedValueOnce({ ok: true, value: [] })
+  await user.click(screen.getByRole('button', { name: model.modelName }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Gateway/)
+  expect(screen.getByRole('button', { name: model.modelName })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByRole('status')).toHaveTextContent(/No models/)
+  await user.keyboard('{Escape}')
+  expect(screen.getByRole('alert')).toHaveTextContent(/select a model again/i)
+  expect(draft()).toHaveValue('Still editing')
+  expect(submit()).toBeDisabled()
+})
+
+it('does not apply a late lookup to either chat after switching away', async () => {
+  const { user, createChat, listModels } = setup([model, other])
+  await createChat()
+  await user.type(draft(), 'Keep this draft')
+  let finish!: () => void
+  listModels.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, value: [] })
+  }))
+  await user.click(screen.getByRole('button', { name: model.modelName }))
+  await user.click(screen.getByRole('button', { name: 'New conversation' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
+  await user.click(screen.getByRole('button', { name: 'Select model' }))
+  expect(listModels).toHaveBeenCalledTimes(2)
+  await act(async () => finish())
+  await user.click(await screen.findByRole('menuitem', { name: other.familyName }))
+  await user.click(screen.getByRole('menuitem', { name: other.modelName }))
+  expect(screen.getByRole('button', { name: other.modelName })).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'New chat', pressed: false }))
+  expect(screen.getByRole('button', { name: model.modelName })).toBeVisible()
+  expect(draft()).toHaveValue('Keep this draft')
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 it('serializes sends across chats and routes a late reply and follow-up history to the originating chat', async () => {
@@ -49,7 +144,7 @@ it('serializes sends across chats and routes a late reply and follow-up history 
   await createChat()
   await user.type(draft(), '  First  {Enter}{Enter}')
   const first = { role: 'user', content: '  First  ' }
-  expect(send).toHaveBeenCalledExactlyOnceWith({ modelId: model.id, messages: [first] })
+  expect(send).toHaveBeenCalledExactlyOnceWith({ bindingId: model.bindingId, messages: [first] })
   expect(screen.getByRole('article')).toHaveTextContent('First')
   expect(screen.getByRole('status')).toBeVisible()
 
@@ -58,7 +153,7 @@ it('serializes sends across chats and routes a late reply and follow-up history 
   expect(submit()).toBeDisabled()
   expect(send).toHaveBeenCalledOnce()
   await user.tab()
-  const picker = screen.getByRole('button', { name: model.name })
+  const picker = screen.getByRole('button', { name: model.modelName })
   expect(picker).toHaveFocus()
   await act(async () => finish({ ok: true, value: { content: 'A reply' } }))
   expect(picker).toHaveFocus()
@@ -67,18 +162,18 @@ it('serializes sends across chats and routes a late reply and follow-up history 
   expect(submit()).toBeEnabled()
   await user.click(submit())
   expect(send).toHaveBeenNthCalledWith(2, {
-    modelId: model.id, messages: [{ role: 'user', content: '另一题' }]
+    bindingId: model.bindingId, messages: [{ role: 'user', content: '另一题' }]
   })
 
   await user.click(screen.getByRole('button', { name: 'First' }))
   const messages = screen.getAllByRole('article')
   expect(messages).toHaveLength(2)
-  expect(messages[1]).toHaveTextContent(model.name)
+  expect(messages[1]).toHaveTextContent(model.modelName)
   expect(messages[1]).toHaveTextContent('A reply')
   await user.type(draft(), '再问{Enter}')
   expect(send).toHaveBeenCalledTimes(3)
   expect(send).toHaveBeenLastCalledWith({
-    modelId: model.id,
+    bindingId: model.bindingId,
     messages: [first, { role: 'assistant', content: 'A reply' }, { role: 'user', content: '再问' }]
   })
 })
@@ -99,7 +194,7 @@ it('restores failed input without exposing exception details and replaces it on 
   await user.click(submit())
   expect(send).toHaveBeenCalledTimes(2)
   expect(send).toHaveBeenLastCalledWith({
-    modelId: model.id, messages: [{ role: 'user', content: 'Edited' }]
+    bindingId: model.bindingId, messages: [{ role: 'user', content: 'Edited' }]
   })
   expect(await within(screen.getByRole('main')).findByText('Done')).toBeVisible()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()

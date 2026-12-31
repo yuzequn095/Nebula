@@ -46,6 +46,8 @@ export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
           sessionId={chat.selectedId}
           model={selected?.model ?? null}
           onSelectModel={chat.chooseModel}
+          onRefreshModels={chat.refreshModels}
+          needsSelection={selected?.error === 'binding'}
           busy={chat.busy}
           waiting={Boolean(selected?.requestId)}
           onSend={chat.send}

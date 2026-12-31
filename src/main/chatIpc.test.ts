@@ -8,7 +8,16 @@ vi.mock('./chatProcess', () => ({ runChatProcess: vi.fn() }))
 const run = vi.mocked(runChatProcess)
 beforeEach(() => { run.mockReset() })
 
-const request = { modelId: 'family/model', messages: [{ role: 'user', content: '  你好\n' }] }
+const option = {
+  bindingId: 'Route:Alpha + 本地',
+  familyId: 'family',
+  familyName: 'Example',
+  modelId: 'family/model',
+  modelName: 'Model',
+  serviceId: 'svc',
+  serviceName: 'Local'
+}
+const request = { bindingId: option.bindingId, messages: [{ role: 'user', content: '  你好\n' }] }
 const invalid = { ok: false, error: 'invalid' }
 const url = 'file:///app/renderer/index.html'
 
@@ -104,7 +113,9 @@ it('rejects extra arguments, malformed histories and renderer-supplied options b
   expect(await models(event, {})).toEqual(invalid)
   expect(await send(event, request, 'extra')).toEqual(invalid)
   for (const payload of [
-    null, {}, { ...request, op: 'models' }, { ...request, modelId: 'http://example.org' },
+    null, {}, { modelId: option.modelId, messages: request.messages },
+    { ...request, op: 'send' }, { ...request, modelId: option.modelId },
+    { ...request, endpoint: 'private' }, { ...request, serviceId: option.serviceId },
     { ...request, messages: [] }, { ...request, messages: Array(1) },
     { ...request, messages: [{ role: 'assistant', content: 'wrong turn' }] },
     { ...request, messages: [{ role: 'user', content: ' ' }] },
@@ -121,40 +132,61 @@ it('allows one send at a time and releases only the two operation results', asyn
   expect(await response).toEqual({ ok: true, value: { content: '世界' } })
   expect(run).toHaveBeenCalledExactlyOnceWith('fixed.py', { op: 'send', ...request }, expect.anything())
 
-  const model = { family: 'Example', id: 'family/model', name: 'Model' }
-  run.mockResolvedValueOnce({ ok: true, value: [{ ...model, endpoint: 'private' }] })
-  expect(await models(event)).toEqual({ ok: true, value: [model] })
+  run.mockResolvedValueOnce({ ok: true, value: [{ ...option, endpoint: 'private' }] })
+  expect(await models(event)).toEqual({ ok: true, value: [option] })
   expect(run).toHaveBeenLastCalledWith('fixed.py', { op: 'models' }, expect.anything())
 })
 
 it('passes empty and multi-family catalogs in order with only public fields', async () => {
   const { event, models } = setup()
   const entries = [
-    { family: 'Beta', id: 'beta/first', name: 'First' },
-    { family: 'Alpha', id: 'alpha/second', name: 'Second' },
-    { family: 'Beta', id: 'beta/third', name: 'Third' }
+    option,
+    { ...option, bindingId: 'other', familyId: 'beta', familyName: 'Beta', modelId: 'plain', modelName: 'Second' },
+    { ...option, bindingId: option.bindingId.toLowerCase(), serviceId: 'second', serviceName: 'Remote' }
   ]
   for (const catalog of [[], entries]) {
-    run.mockResolvedValueOnce({ ok: true, value: catalog.map(m => ({ ...m, binding: 'private' })) })
+    run.mockResolvedValueOnce({ ok: true, value: catalog.map(entry => ({
+      ...entry, protocol: 'private', serviceModelId: 'private', key: 'private', path: 'private'
+    })) })
     expect(await models(event)).toEqual({ ok: true, value: catalog })
   }
 })
 
+it('forwards opaque binding IDs and ordered history unchanged and returns a stale selection error', async () => {
+  const { event, models, send } = setup()
+  const bindingId = ' ' + '🛰'.repeat(254) + ' '
+  const entry = { ...option, bindingId }
+  const messages = [
+    { role: 'user', content: 'First' },
+    { role: 'assistant', content: 'Answer' },
+    ...request.messages
+  ]
+  const stale = { ok: false, error: 'binding' }
+  run.mockResolvedValueOnce({ ok: true, value: [entry] })
+    .mockResolvedValueOnce({ ...stale, details: 'private' })
+  expect(await models(event)).toEqual({ ok: true, value: [entry] })
+  expect(await send(event, { bindingId, messages })).toEqual(stale)
+  expect(run).toHaveBeenCalledTimes(2)
+  expect(run).toHaveBeenLastCalledWith('fixed.py', { op: 'send', bindingId, messages }, expect.anything())
+})
+
 it('rejects the whole catalog for duplicates, invalid entries or unsendable IDs', async () => {
   const { event, models, send } = setup()
-  const model = { family: 'Example', id: 'family/model', name: 'Model' }
   const failure = { ok: false, error: 'bridge' }
   for (const value of [
-    null, {}, [null], [model, { ...model, name: 'Duplicate' }],
-    [model, { ...model, id: 'other/valid', family: '  ' }], [{ ...model, name: 1 }]
+    null, {}, [null], [option, { ...option, modelName: 'Duplicate', modelId: 'another' }],
+    [{ family: 'Old', id: 'old/model', name: 'Old model' }]
   ]) {
     run.mockResolvedValueOnce({ ok: true, value })
     expect(await models(event)).toEqual(failure)
   }
-  for (const id of ['invalid', 'family/one/two', 'f/' + 'a'.repeat(127), 123]) {
-    run.mockResolvedValueOnce({ ok: true, value: [{ ...model, id }] })
-    expect(await models(event)).toEqual(failure)
-    expect(await send(event, { ...request, modelId: id })).toEqual(invalid)
+  for (const field of Object.keys(option)) {
+    for (const bad of [undefined, 123, '', ' \n', 'a'.repeat(257)]) {
+      const entry = { ...option, bindingId: 'other', [field]: bad }
+      run.mockResolvedValueOnce({ ok: true, value: [option, entry] })
+      expect(await models(event)).toEqual(failure)
+      if (field === 'bindingId') expect(await send(event, { ...request, bindingId: bad })).toEqual(invalid)
+    }
   }
 })
 

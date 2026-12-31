@@ -1,5 +1,5 @@
 import { useReducer, useRef } from 'react'
-import type { ChatClient, ChatModel, ChatReply, ChatResult } from '../../../../shared/chat'
+import type { ChatClient, ChatOption, ChatReply, ChatResult } from '../../../../shared/chat'
 import { chatReducer, groupSessions, initialState, prepareTurn } from './sessions'
 import type { ChatSession } from './types'
 
@@ -47,7 +47,10 @@ export function useChatSessions(sessions: readonly ChatSession[], client: ChatCl
     input,
     draft: selected?.draft ?? state.welcomeDraft,
     changeDraft,
-    chooseModel(model: ChatModel) {
+    refreshModels(options: ChatOption[]) {
+      if (selected?.model) dispatch({ type: 'refresh', sessionId: selected.id, options })
+    },
+    chooseModel(model: ChatOption) {
       dispatch({ type: 'model', model })
       input.current?.focus()
     },

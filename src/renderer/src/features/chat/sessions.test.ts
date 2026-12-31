@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest'
+import { model } from './chatOptions.fixture'
 import { chatReducer, groupSessions, initialState, prepareTurn } from './sessions'
 
 it('keeps a welcome draft only for the first chat and isolates later choices', () => {
   const welcome = chatReducer(initialState(), { type: 'draft', value: 'draft' })
   const first = chatReducer(welcome, { type: 'create', id: 'a', now: 1 })
-  const model = { family: 'Family', id: 'one', name: 'Model' }
   const selected = chatReducer(first, { type: 'model', model })
   const next = chatReducer(selected, { type: 'create', id: 'b', now: 1 })
   expect(next.selectedId).toBe('b')
@@ -18,14 +18,13 @@ it('keeps a welcome draft only for the first chat and isolates later choices', (
 
 it('keeps completed history on failure and ignores stale or duplicate replies', () => {
   const state = chatReducer(initialState(), { type: 'create', id: 'a', now: 1 })
-  const model = { family: 'Family', id: 'one', name: 'Model' }
   const session = { ...state.sessions[0], draft: 'Question', model }
   const first = prepareTurn(session, 'first', 1)!
   const pending = chatReducer(state, { type: 'submit', session: first.session })
   expect(prepareTurn(first.session, 'duplicate', 2)).toBeUndefined()
 
   const reply = {
-    type: 'finish', sessionId: 'a', requestId: 'first', modelName: model.name,
+    type: 'finish', sessionId: 'a', requestId: 'first', modelName: model.modelName,
     result: { ok: true, value: { content: 'Partial', finish_reason: 'length' } }
   } as const
   const completed = chatReducer(pending, reply)

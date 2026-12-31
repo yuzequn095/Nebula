@@ -1,5 +1,5 @@
 import type { IpcMain, IpcMainInvokeEvent, WebContents } from 'electron'
-import { chatErrors, type ChatModel, type ChatReply, type ChatRequest, type ChatResult } from '../shared/chat'
+import { chatErrors, type ChatOption, type ChatReply, type ChatRequest, type ChatResult } from '../shared/chat'
 import { runChatProcess } from './chatProcess'
 
 const invalid = { ok: false, error: 'invalid' } as const
@@ -9,12 +9,15 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function validModelId(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 128 && /^[\w.-]+\/[\w.-]+$/.test(value)
+function validOptionField(value: unknown): value is string {
+  // Match Python's character limit, including code points spanning two UTF-16 units.
+  const limit = 256
+  return typeof value === 'string' && value.length <= limit * 2 && value.trim().length > 0 &&
+    (value.length <= limit || Array.from(value).length <= limit)
 }
 
 function validRequest(value: unknown): value is ChatRequest {
-  if (!record(value) || Object.keys(value).length !== 2 || !validModelId(value.modelId) ||
+  if (!record(value) || Object.keys(value).length !== 2 || !validOptionField(value.bindingId) ||
       !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
     return false
   }
@@ -28,7 +31,7 @@ function validRequest(value: unknown): value is ChatRequest {
 }
 
 // Return only the expected fields. Never forward raw child output or exceptions to the renderer.
-function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatModel[] | ChatReply> {
+function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatOption[] | ChatReply> {
   if (!record(result)) return bridgeError
   if (result.ok === false) {
     const error = chatErrors.find(code => code === result.error)
@@ -38,17 +41,19 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatMod
   const value = result.value
   if (op === 'models') {
     if (!Array.isArray(value)) return bridgeError
-    const models: ChatModel[] = []
-    const ids = new Set<string>()
+    const options: ChatOption[] = []
+    const bindings = new Set<string>()
     for (const entry of value) {
       if (!record(entry)) return bridgeError
-      const { id, name, family } = entry
-      if (!validModelId(id) || ids.has(id) || typeof name !== 'string' || !name.trim() ||
-          typeof family !== 'string' || !family.trim()) return bridgeError
-      ids.add(id)
-      models.push({ id, name, family })
+      const { bindingId, familyId, familyName, modelId, modelName, serviceId, serviceName } = entry
+      if (!validOptionField(bindingId) || bindings.has(bindingId) ||
+          !validOptionField(familyId) || !validOptionField(familyName) ||
+          !validOptionField(modelId) || !validOptionField(modelName) ||
+          !validOptionField(serviceId) || !validOptionField(serviceName)) return bridgeError
+      bindings.add(bindingId)
+      options.push({ bindingId, familyId, familyName, modelId, modelName, serviceId, serviceName })
     }
-    return { ok: true, value: models }
+    return { ok: true, value: options }
   }
   if (!record(value) || typeof value.content !== 'string') return bridgeError
   const { content, finish_reason } = value
@@ -70,7 +75,7 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
     let request
     if (op === 'send') {
       if (args.length !== 1 || !validRequest(payload)) return invalid
-      request = { op, modelId: payload.modelId, messages: payload.messages }
+      request = { op, bindingId: payload.bindingId, messages: payload.messages }
     } else {
       if (args.length !== 0) return invalid
       request = { op }

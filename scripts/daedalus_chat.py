@@ -7,15 +7,6 @@ from pathlib import Path
 import sys
 
 
-ALLOWED_MODELS = {
-    "qwen/qwen3-1.7b": {
-        "binding_id": "qwen3-1.7b-llama-cpp",
-        "family_id": "qwen/qwen3",
-        "family": "Qwen",
-    },
-}
-
-
 def failure(code):
     return {"ok": False, "error": code}
 
@@ -33,22 +24,29 @@ def load_gateway():
     return gateway
 
 
-def model_options(gateway, model_ids):
-    bindings = gateway.load_binding_registry()
-    registry = gateway.load_registry()
-    families = {family.id for family in registry.list_families()}
-    options = []
-    for model_id in model_ids:
-        rule = ALLOWED_MODELS[model_id]
-        binding = bindings.get_binding(rule["binding_id"])
-        model = registry.get_model(model_id)
-        if not binding or binding.id != rule["binding_id"] or binding.model_id != model_id:
+def valid_field(value):
+    return isinstance(value, str) and len(value) <= 256 and bool(value.strip())
+
+
+def chat_options(entries):
+    if not isinstance(entries, tuple):
+        return None
+    options = {}
+    for entry in entries:
+        option = {
+            "bindingId": getattr(entry, "binding_id", None),
+            "familyId": getattr(entry, "family_id", None),
+            "familyName": getattr(entry, "family_name", None),
+            "modelId": getattr(entry, "model_id", None),
+            "modelName": getattr(entry, "model_name", None),
+            "serviceId": getattr(entry, "service_id", None),
+            "serviceName": getattr(entry, "service_name", None),
+        }
+        if not all(valid_field(value) for value in option.values()):
             return None
-        if not model or model.id != model_id:
+        if option["bindingId"] in options:
             return None
-        if model.family_id != rule["family_id"] or model.family_id not in families:
-            return None
-        options.append({"family": rule["family"], "id": model.id, "name": model.name})
+        options[option["bindingId"]] = option
     return options
 
 
@@ -98,28 +96,30 @@ def send(gateway, binding_id, messages):
 
 
 def handle(request):
-    model_id = None
+    binding_id = None
     if request != {"op": "models"}:
         if (
             not isinstance(request, dict)
-            or request.keys() != {"op", "modelId", "messages"}
+            or request.keys() != {"op", "bindingId", "messages"}
             or request["op"] != "send"
-            or not isinstance(request["modelId"], str)
+            or not valid_field(request["bindingId"])
             or not valid_history(request["messages"])
         ):
             return failure("invalid")
-        model_id = request["modelId"]
-        if model_id not in ALLOWED_MODELS:
-            return failure("binding")
+        binding_id = request["bindingId"]
 
     try:
-        gateway = load_gateway()
-        options = model_options(gateway, ALLOWED_MODELS if model_id is None else [model_id])
+        gateway = load_gateway().Gateway()
+        if not callable(getattr(gateway, "list_chat_options", None)):
+            return failure("configuration")
+        options = chat_options(gateway.list_chat_options())
         if options is None:
+            return failure("bridge")
+        if binding_id is None:
+            return {"ok": True, "value": list(options.values())}
+        if binding_id not in options:
             return failure("binding")
-        if model_id is None:
-            return {"ok": True, "value": options}
-        return send(gateway.Gateway(), ALLOWED_MODELS[model_id]["binding_id"], request["messages"])
+        return send(gateway, binding_id, request["messages"])
     except (ImportError, OSError):
         return failure("configuration")
     except ValueError:

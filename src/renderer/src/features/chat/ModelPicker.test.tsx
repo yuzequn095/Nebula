@@ -3,15 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { ChatClient } from '../../../../shared/chat'
 import { ModelPicker } from './ModelPicker'
-
-const model = { id: 'qwen/qwen3-1.7b', family: 'Qwen', name: 'Qwen3-1.7B' }
+import { model, other, sibling } from './chatOptions.fixture'
 
 function setup() {
   const user = userEvent.setup()
   const listModels = vi.fn<ChatClient['listModels']>().mockResolvedValue({ ok: true, value: [model] })
   const client = { listModels, send: vi.fn<ChatClient['send']>() }
   const onSelect = vi.fn()
-  render(<ModelPicker client={client} model={null} disabled={false} onSelect={onSelect} />)
+  render(
+    <ModelPicker client={client} sessionId="a" model={null} disabled={false}
+      onSelect={onSelect} onRefresh={vi.fn()} />
+  )
   const trigger = screen.getByRole('button', { name: 'Select model' })
   return { user, client, onSelect, trigger }
 }
@@ -19,11 +21,11 @@ function setup() {
 it('requires a specific model even when the catalog has only one option', async () => {
   const { user, client, onSelect, trigger } = setup()
   await user.click(trigger)
-  const family = await screen.findByRole('menuitem', { name: model.family })
-  expect(screen.queryByRole('menuitem', { name: model.name })).not.toBeInTheDocument()
+  const family = await screen.findByRole('menuitem', { name: model.familyName })
+  expect(screen.queryByRole('menuitem', { name: model.modelName })).not.toBeInTheDocument()
   await user.click(family)
   expect(onSelect).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('menuitem', { name: model.name }))
+  await user.click(screen.getByRole('menuitem', { name: model.modelName }))
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(model)
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   expect(client.send).not.toHaveBeenCalled()
@@ -33,16 +35,16 @@ it('returns focus on Escape and supports keyboard selection through both levels'
   const { user, onSelect, trigger } = setup()
   await user.tab()
   await user.keyboard('{Enter}')
-  expect(await screen.findByRole('menuitem', { name: model.family })).toHaveFocus()
+  expect(await screen.findByRole('menuitem', { name: model.familyName })).toHaveFocus()
   await user.keyboard('{ArrowRight}')
-  expect(screen.getByRole('menuitem', { name: model.name })).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: model.modelName })).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   expect(trigger).toHaveFocus()
   expect(onSelect).not.toHaveBeenCalled()
 
   await user.keyboard('{Enter}')
-  await screen.findByRole('menuitem', { name: model.family })
+  await screen.findByRole('menuitem', { name: model.familyName })
   await user.keyboard('{ArrowRight}{Enter}')
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(model)
 })
@@ -53,12 +55,12 @@ it('retries a failed lookup on demand and dismisses on outside click', async () 
   await user.click(trigger)
   const alert = await screen.findByRole('alert')
   expect(alert).toBeVisible()
-  expect(alert).toHaveTextContent(/Python and Daedalus Gateway/)
+  expect(alert).toHaveTextContent(/update Daedalus Gateway/i)
   expect(alert).not.toHaveTextContent(/NEBULA_|restart/i)
   expect(client.listModels).toHaveBeenCalledOnce()
   expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus()
   await user.keyboard('{Enter}')
-  expect(await screen.findByRole('menuitem', { name: model.family })).toBeVisible()
+  expect(await screen.findByRole('menuitem', { name: model.familyName })).toBeVisible()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(client.listModels).toHaveBeenCalledTimes(2)
   await user.click(document.body)
@@ -73,17 +75,17 @@ it('offers a retry when the catalog is empty without choosing a default', async 
   expect(await screen.findByText(/No models available/i)).toBeVisible()
   expect(screen.queryByRole('menuitem')).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Retry' }))
-  expect(await screen.findByRole('menuitem', { name: model.family })).toHaveFocus()
+  expect(await screen.findByRole('menuitem', { name: model.familyName })).toHaveFocus()
   expect(onSelect).not.toHaveBeenCalled()
 })
 
 it('navigates siblings with wraparound and distinguishes equal names by ID', async () => {
   const { user, client, onSelect, trigger } = setup()
-  const second = { ...model, id: 'qwen/second' }
+  const second = { ...sibling, modelName: model.modelName }
   client.listModels.mockResolvedValueOnce({ ok: true, value: [model, second] })
   await user.click(trigger)
-  await user.click(await screen.findByRole('menuitem', { name: model.family }))
-  const items = screen.getAllByRole('menuitem', { name: model.name })
+  await user.click(await screen.findByRole('menuitem', { name: model.familyName }))
+  const items = screen.getAllByRole('menuitem', { name: model.modelName })
   expect(items[0]).toHaveFocus()
   await user.keyboard('{ArrowUp}')
   expect(items[1]).toHaveFocus()
@@ -93,22 +95,53 @@ it('navigates siblings with wraparound and distinguishes equal names by ID', asy
 
 it('groups families in first-seen order and returns focus to the expanded family', async () => {
   const { user, client, onSelect, trigger } = setup()
-  const other = { id: 'alpha/test', family: 'Alpha', name: 'Test' }
-  const last = { ...model, id: 'qwen/next', name: 'Another' }
-  client.listModels.mockResolvedValueOnce({ ok: true, value: [model, other, last] })
+  client.listModels.mockResolvedValueOnce({ ok: true, value: [model, other, sibling] })
   await user.click(trigger)
   const families = await screen.findAllByRole('menuitem')
-  expect(families.map(item => item.textContent)).toEqual([model.family, other.family])
+  expect(families.map(item => item.textContent)).toEqual([model.familyName, other.familyName])
   await user.keyboard('{ArrowRight}')
-  const menu = within(screen.getByRole('menu', { name: model.family }))
-  expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual([model.name, last.name])
+  const menu = within(screen.getByRole('menu', { name: model.familyName }))
+  expect(menu.getAllByRole('menuitem').map(item => item.textContent)).toEqual([model.modelName, sibling.modelName])
   await user.keyboard('{ArrowLeft}{ArrowDown}{ArrowRight}')
-  expect(screen.getByRole('menuitem', { name: other.name })).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: other.modelName })).toHaveFocus()
   await user.keyboard('{ArrowLeft}')
   expect(families[1]).toHaveFocus()
   expect(onSelect).not.toHaveBeenCalled()
   await user.keyboard('{Enter}{Enter}')
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(other)
+})
+
+it('uses family IDs even for equal display labels and discovers new options on reopen', async () => {
+  const { user, client, trigger, onSelect } = setup()
+  await user.click(trigger)
+  await screen.findByRole('menuitem', { name: model.familyName })
+  await user.keyboard('{Escape}')
+  const added = { ...other, familyName: model.familyName }
+  client.listModels.mockResolvedValueOnce({ ok: true, value: [model, added] })
+  await user.click(trigger)
+  const families = await screen.findAllByRole('menuitem', { name: model.familyName })
+  expect(families).toHaveLength(2)
+  await user.click(families[1])
+  expect(screen.queryByRole('menuitem', { name: model.modelName })).toBeNull()
+  await user.click(screen.getByRole('menuitem', { name: added.modelName }))
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith(added)
+  expect(client.listModels).toHaveBeenCalledTimes(2)
+})
+
+it('waits for a dismissed query before opening a fresh catalog and ignores its stale result', async () => {
+  const { user, client, trigger } = setup()
+  let finish!: () => void
+  client.listModels.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, value: [model] })
+  })).mockResolvedValueOnce({ ok: true, value: [other] })
+  await user.click(trigger)
+  await user.keyboard('{ArrowDown}{Escape}')
+  await user.click(trigger)
+  expect(client.listModels).toHaveBeenCalledOnce()
+  await act(async () => finish())
+  expect(await screen.findByRole('menuitem', { name: other.familyName })).toHaveFocus()
+  expect(screen.queryByRole('menuitem', { name: model.familyName })).toBeNull()
+  expect(client.listModels).toHaveBeenCalledTimes(2)
 })
 
 it('does not reopen or steal focus when a dismissed lookup resolves', async () => {

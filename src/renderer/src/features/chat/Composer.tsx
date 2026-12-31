@@ -1,6 +1,6 @@
 import { ArrowUp } from 'lucide-react'
 import { useRef, type Ref } from 'react'
-import type { ChatClient, ChatModel } from '../../../../shared/chat'
+import type { ChatClient, ChatOption } from '../../../../shared/chat'
 import { ModelPicker } from './ModelPicker'
 import styles from './Composer.module.css'
 
@@ -11,15 +11,18 @@ type Props = {
   isFollowUp: boolean
   client: ChatClient
   sessionId: string | null
-  model: ChatModel | null
-  onSelectModel: (model: ChatModel) => void
+  model: ChatOption | null
+  onSelectModel: (model: ChatOption) => void
+  onRefreshModels: (options: ChatOption[]) => void
+  needsSelection: boolean
   waiting: boolean
   busy: boolean
   onSend: () => void
 }
 
 export function Composer({
-  inputRef, draft, onChange, isFollowUp, client, sessionId, model, onSelectModel, waiting, busy, onSend
+  inputRef, draft, onChange, isFollowUp, client, sessionId, model, onSelectModel, onRefreshModels,
+  needsSelection, waiting, busy, onSend
 }: Props) {
   const composing = useRef(false)
   const lastSubmit = useRef<{ sessionId: string; time: number } | null>(null)
@@ -58,12 +61,17 @@ export function Composer({
       />
       <div className={styles.composerFooter}>
         <ModelPicker
-          key={sessionId}
+          sessionId={sessionId}
           client={client}
           disabled={!sessionId || waiting}
           model={model}
-          onSelect={onSelectModel}
+          onRefresh={onRefreshModels}
+          onSelect={option => {
+            lastSubmit.current = null
+            onSelectModel(option)
+          }}
         />
+        {needsSelection && <span className={styles.reselect} role="alert">Select a model again to send.</span>}
         <button
           type="button"
           className={styles.send}

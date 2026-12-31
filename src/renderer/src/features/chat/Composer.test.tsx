@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { Composer } from './Composer'
+import { model } from './chatOptions.fixture'
 
 it('renders in isolation with a controlled draft and disabled sending', async () => {
   const user = userEvent.setup()
@@ -9,6 +10,7 @@ it('renders in isolation with a controlled draft and disabled sending', async ()
   render(<Composer
     draft="Sample draft" onChange={onChange} isFollowUp
     onSend={vi.fn()} waiting={false} busy={false}
+    needsSelection={false} onRefreshModels={vi.fn()}
     client={{ listModels: vi.fn(), send: vi.fn() }} sessionId={null} model={null} onSelectModel={vi.fn()}
   />)
 
@@ -26,9 +28,9 @@ it('sends from Enter and the button, ignoring IME confirmation, repeats and Shif
   const onSend = vi.fn()
   const props = {
     draft: '你好', onChange: vi.fn(), isFollowUp: false, client: { listModels: vi.fn(), send: vi.fn() },
-    sessionId: 'a', onSelectModel: vi.fn(), waiting: false, busy: false, onSend
+    sessionId: 'a', onSelectModel: vi.fn(), onRefreshModels: vi.fn(), needsSelection: false,
+    waiting: false, busy: false, onSend
   }
-  const model = { family: 'Family', id: 'family/model', name: 'Model' }
   const { rerender } = render(<Composer {...props} model={null} />)
   const send = screen.getByRole('button', { name: 'Send message' })
   expect(send).toBeDisabled()

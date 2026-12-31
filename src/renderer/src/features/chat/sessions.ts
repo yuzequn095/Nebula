@@ -1,4 +1,4 @@
-import type { ChatModel, ChatReply, ChatRequest, ChatResult } from '../../../../shared/chat'
+import type { ChatOption, ChatReply, ChatRequest, ChatResult } from '../../../../shared/chat'
 import type { ChatGroup, ChatMessage, ChatSession } from './types'
 
 export type ChatState = {
@@ -13,7 +13,8 @@ type Action =
   | { type: 'select'; id: string }
   | { type: 'details'; open: boolean }
   | { type: 'draft'; value: string }
-  | { type: 'model'; model: ChatModel }
+  | { type: 'model'; model: ChatOption }
+  | { type: 'refresh'; sessionId: string; options: ChatOption[] }
   | { type: 'submit'; session: ChatSession }
   | { type: 'finish'; sessionId: string; requestId: string; modelName: string; result: ChatResult<ChatReply> }
 
@@ -24,20 +25,21 @@ export function initialState(sessions: readonly ChatSession[] = []): ChatState {
 export function prepareTurn(session: ChatSession, requestId: string, now: number) {
   if (!session.model || !session.draft.trim() || session.requestId) return
 
-  // A failed turn owns the last user row. Retry replaces it, including after edits.
-  const previous = session.error ? session.messages.at(-1) : undefined
+  // A failed turn still owns its user row after a binding is reselected.
+  const last = session.messages.at(-1)
+  const previous = last?.role === 'user' ? last : undefined
   const history = previous ? session.messages.slice(0, -1) : session.messages
   const user: ChatMessage = {
     id: previous?.id ?? `${requestId}-user`, role: 'user', content: session.draft
   }
   const messages = [...history, user]
   const request: ChatRequest = {
-    modelId: session.model.id,
+    bindingId: session.model.bindingId,
     messages: messages.map(({ role, content }) => ({ role, content }))
   }
   return {
     request,
-    modelName: session.model.name,
+    modelName: session.model.modelName,
     session: { ...session, messages, updatedAt: now, draft: '', requestId, error: undefined }
   }
 }
@@ -64,7 +66,15 @@ export function chatReducer(state: ChatState, action: Action): ChatState {
       return updateSession(state, state.selectedId, session => ({ ...session, draft: action.value }))
     case 'model':
       if (!state.selectedId) return state
-      return updateSession(state, state.selectedId, session => ({ ...session, model: action.model }))
+      return updateSession(state, state.selectedId, session => ({
+        ...session, model: action.model, error: session.error === 'binding' ? undefined : session.error
+      }))
+    case 'refresh':
+      return updateSession(state, action.sessionId, session => {
+        if (!session.model || session.requestId) return session
+        const model = action.options.find(option => option.bindingId === session.model?.bindingId)
+        return model ? { ...session, model } : { ...session, model: null, error: 'binding' }
+      })
     case 'submit':
       return { ...state, sessions: [action.session, ...state.sessions.filter(s => s.id !== action.session.id)] }
     case 'finish':
@@ -75,6 +85,7 @@ export function chatReducer(state: ChatState, action: Action): ChatState {
           return {
             ...session,
             requestId: null,
+            model: !result.ok && result.error === 'binding' ? null : session.model,
             draft: session.messages.at(-1)!.content,
             error: result.ok ? 'empty' : result.error
           }
