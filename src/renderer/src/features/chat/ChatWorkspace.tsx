@@ -44,7 +44,8 @@ export function ChatWorkspace({ sessions = [], client = desktopChat }: Props) {
           isFollowUp={hasMessages}
           client={client}
           sessionId={chat.selectedId}
-          model={selected?.model ?? null}
+          selection={selected?.selection ?? null}
+          onPickingChange={chat.setPicking}
           onSelectModel={chat.chooseModel}
           onRefreshModels={chat.refreshModels}
           needsSelection={selected?.error === 'binding'}

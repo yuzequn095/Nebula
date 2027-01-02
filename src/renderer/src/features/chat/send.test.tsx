@@ -1,13 +1,15 @@
 import { StrictMode } from 'react'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { ChatClient, ChatReply, ChatResult } from '../../../../shared/chat'
 import { ChatWorkspace } from './index'
-import { model, other, sibling } from './chatOptions.fixture'
+import { deepseek, glm, model, other, sibling } from './chatOptions.fixture'
 
 const draft = () => screen.getByRole('textbox', { name: 'Message draft' })
 const submit = () => screen.getByRole('button', { name: 'Send message' })
+const button = (name: string) => screen.getByRole('button', { name })
+const item = (name: string) => screen.findByRole('menuitem', { name })
 
 function setup(catalog = [model]) {
   const user = userEvent.setup()
@@ -16,16 +18,141 @@ function setup(catalog = [model]) {
   const client: ChatClient = { listModels, send }
   render(<StrictMode><ChatWorkspace client={client} /></StrictMode>)
 
+  async function pick(from: string, choice: typeof model) {
+    await user.click(button(from))
+    await user.click(await item(choice.familyName))
+    await user.click(await item(choice.modelName))
+  }
+
   async function createChat(choice = model) {
     await user.click(screen.getByRole('button', { name: 'New conversation' }))
     await user.click(screen.getByRole('menuitem', { name: 'Chat' }))
-    await user.click(screen.getByRole('button', { name: 'Select model' }))
-    await user.click(await screen.findByRole('menuitem', { name: choice.familyName }))
-    await user.click(screen.getByRole('menuitem', { name: choice.modelName }))
+    await pick('Select model', choice)
   }
 
-  return { user, send, listModels, createChat }
+  return { user, send, listModels, createChat, pick }
 }
+
+it('commits model and effort together and sends only the current override with complete history', async () => {
+  const { user, send, createChat, pick } = setup([deepseek, glm])
+  await user.type(draft(), 'First')
+  await createChat(deepseek)
+  expect(submit()).toBeDisabled()
+  expect(send).not.toHaveBeenCalled()
+  await user.click(await item('None (Off)'))
+  expect(draft()).toHaveFocus()
+  await user.keyboard('{Enter}')
+  const history = [{ role: 'user', content: 'First' }]
+  const reply = { role: 'assistant', content: 'Done' }
+  expect(send.mock.calls[0][0]).toStrictEqual({ bindingId: deepseek.bindingId, effort: 'none', messages: history })
+
+  await user.type(draft(), 'Second')
+  await pick(deepseek.modelName, glm)
+  expect(screen.queryByRole('menuitem', { name: 'None (Off)' })).toBeNull()
+  expect(submit()).toBeDisabled()
+  fireEvent.keyDown(draft(), { key: 'Enter' })
+  fireEvent.click(submit())
+  await user.keyboard('{Escape}')
+  expect(button(deepseek.modelName)).toHaveFocus()
+  expect(button('Effort: None (Off)')).toBeVisible()
+  expect(draft()).toHaveValue('Second')
+  expect(submit()).toBeEnabled()
+  await pick(deepseek.modelName, glm)
+  await user.click(await item('Default'))
+  expect(send).toHaveBeenCalledOnce()
+  await user.click(submit())
+  history.push(reply, { role: 'user', content: 'Second' })
+  expect(send.mock.calls[1][0]).toStrictEqual({ bindingId: glm.bindingId, messages: history })
+  expect(screen.getAllByRole('article')[1]).toHaveTextContent(deepseek.modelName)
+
+  await user.type(draft(), 'Third')
+  await user.click(button('Effort: Default'))
+  expect(await item('Default')).toHaveAttribute('aria-current', 'true')
+  await user.click(await item('High'))
+  expect(button('Effort: High')).toBeVisible()
+  await user.keyboard('{Enter}')
+  history.push(reply, { role: 'user', content: 'Third' })
+  expect(send.mock.calls[2][0]).toStrictEqual({ bindingId: glm.bindingId, effort: 'high', messages: history })
+  await user.click(button('Effort: High'))
+  await user.click(await item('Default'))
+  await user.type(draft(), 'Fourth{Enter}')
+  history.push(reply, { role: 'user', content: 'Fourth' })
+  expect(send.mock.calls[3][0]).toStrictEqual({ bindingId: glm.bindingId, messages: history })
+  expect(send).toHaveBeenCalledTimes(4)
+})
+
+it('discards pending choices on blur or chat switch, even when reselecting a model', async () => {
+  const { user, send, createChat, pick } = setup([deepseek, glm])
+  await createChat(deepseek)
+  await user.click(await item('High'))
+  await user.type(draft(), 'First{Enter}Draft A')
+  await pick(deepseek.modelName, deepseek)
+  expect(await item('High')).toHaveAttribute('aria-current', 'true')
+  expect(submit()).toBeDisabled()
+  await user.click(draft())
+  expect(button('Effort: High')).toBeVisible()
+  expect(submit()).toBeEnabled()
+  await createChat(glm)
+  await user.click(await item('Default'))
+  await user.type(draft(), 'Draft B')
+  await pick(glm.modelName, deepseek)
+  expect(await item('Default')).toHaveAttribute('aria-current', 'false')
+  await user.click(button('First'))
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(button('Effort: High')).toBeVisible()
+  expect(draft()).toHaveValue('Draft A')
+  await user.click(button('New chat'))
+  expect(button(glm.modelName)).toBeVisible()
+  expect(button('Effort: Default')).toBeVisible()
+  expect(draft()).toHaveValue('Draft B')
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('keeps Default on refresh but requires reselection if a native level disappears', async () => {
+  const { user, listModels, createChat, send } = setup([glm])
+  await createChat(glm)
+  await user.click(await item('Default'))
+  await user.type(draft(), 'First{Enter}Keep this')
+  const updated = { ...glm, supportedEfforts: ['high', 'new'] }
+  listModels.mockResolvedValue({ ok: true, value: [updated] })
+  await user.click(button('Effort: Default'))
+  expect(await item('Default')).toHaveAttribute('aria-current', 'true')
+  expect(await item('New')).toBeVisible()
+  await user.keyboard('{Escape}')
+  expect(button('Effort: Default')).toHaveFocus()
+  await user.click(button('Effort: Default'))
+  await user.click(await item('High'))
+  listModels.mockResolvedValue({ ok: true, value: [{ ...glm, supportedEfforts: ['low'] }] })
+  await user.click(button('Effort: High'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/select a model again/i)
+  expect(await item(glm.familyName)).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(button('Select model')).toHaveFocus()
+  expect(draft()).toHaveValue('Keep this')
+  expect(submit()).toBeDisabled()
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('blocks retry while choosing and retains the failed turn and its effort on cancellation', async () => {
+  const { user, send, createChat, pick } = setup([glm, deepseek])
+  send.mockResolvedValueOnce({ ok: false, error: 'unavailable' })
+  await createChat(glm)
+  await user.click(await item('High'))
+  await user.type(draft(), 'Again{Enter}')
+  await pick(glm.modelName, deepseek)
+  expect(button('Retry')).toBeDisabled()
+  expect(await item('High')).toHaveAttribute('aria-current', 'false')
+  fireEvent.click(button('Retry'))
+  await user.keyboard('{Escape}')
+  expect(send).toHaveBeenCalledOnce()
+  expect(draft()).toHaveValue('Again')
+  await user.click(button('Retry'))
+  expect(send.mock.calls[1][0]).toStrictEqual({
+    bindingId: glm.bindingId, effort: 'high', messages: [{ role: 'user', content: 'Again' }]
+  })
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+})
 
 it('sends the chosen ID from a second family and restores the choice per chat', async () => {
   const { user, send, createChat } = setup([model, sibling, other])

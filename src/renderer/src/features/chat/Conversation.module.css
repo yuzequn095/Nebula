@@ -94,6 +94,11 @@
   background: var(--accent-soft);
 }
 
+.error button:disabled {
+  pointer-events: none;
+  opacity: 0.48;
+}
+
 @media (max-height: 650px) {
   .messages article {
     margin-bottom: 14px;

@@ -1,5 +1,5 @@
 import type { ChatOption, ChatReply, ChatRequest, ChatResult } from '../../../../shared/chat'
-import type { ChatGroup, ChatMessage, ChatSession } from './types'
+import type { ChatGroup, ChatMessage, ChatSelection, ChatSession } from './types'
 
 export type ChatState = {
   sessions: readonly ChatSession[]
@@ -13,7 +13,7 @@ type Action =
   | { type: 'select'; id: string }
   | { type: 'details'; open: boolean }
   | { type: 'draft'; value: string }
-  | { type: 'model'; model: ChatOption }
+  | { type: 'model'; selection: ChatSelection }
   | { type: 'refresh'; sessionId: string; options: ChatOption[] }
   | { type: 'submit'; session: ChatSession }
   | { type: 'finish'; sessionId: string; requestId: string; modelName: string; result: ChatResult<ChatReply> }
@@ -22,8 +22,18 @@ export function initialState(sessions: readonly ChatSession[] = []): ChatState {
   return { sessions, selectedId: null, welcomeDraft: '', detailsOpen: false }
 }
 
+export function refreshSelection(selection: ChatSelection, options: ChatOption[]): ChatSelection | null {
+  const model = options.find(option => option.bindingId === selection.model.bindingId)
+  if (!model) return null
+  const { effort } = selection
+  if (typeof effort === 'string' && !model.supportedEfforts.includes(effort)) return null
+  if (effort === undefined && model.supportedEfforts.length) return null
+  return { ...selection, model }
+}
+
 export function prepareTurn(session: ChatSession, requestId: string, now: number) {
-  if (!session.model || !session.draft.trim() || session.requestId) return
+  if (!session.selection || !session.draft.trim() || session.requestId) return
+  const { model, effort } = session.selection
 
   // A failed turn still owns its user row after a binding is reselected.
   const last = session.messages.at(-1)
@@ -34,12 +44,13 @@ export function prepareTurn(session: ChatSession, requestId: string, now: number
   }
   const messages = [...history, user]
   const request: ChatRequest = {
-    bindingId: session.model.bindingId,
+    bindingId: model.bindingId,
+    ...(typeof effort === 'string' ? { effort } : {}),
     messages: messages.map(({ role, content }) => ({ role, content }))
   }
   return {
     request,
-    modelName: session.model.modelName,
+    modelName: model.modelName,
     session: { ...session, messages, updatedAt: now, draft: '', requestId, error: undefined }
   }
 }
@@ -52,7 +63,7 @@ export function chatReducer(state: ChatState, action: Action): ChatState {
         updatedAt: action.now,
         draft: state.welcomeDraft,
         messages: [],
-        model: null,
+        selection: null,
         requestId: null
       }
       return { ...initialState([session, ...state.sessions]), selectedId: session.id }
@@ -67,13 +78,13 @@ export function chatReducer(state: ChatState, action: Action): ChatState {
     case 'model':
       if (!state.selectedId) return state
       return updateSession(state, state.selectedId, session => ({
-        ...session, model: action.model, error: session.error === 'binding' ? undefined : session.error
+        ...session, selection: action.selection, error: session.error === 'binding' ? undefined : session.error
       }))
     case 'refresh':
       return updateSession(state, action.sessionId, session => {
-        if (!session.model || session.requestId) return session
-        const model = action.options.find(option => option.bindingId === session.model?.bindingId)
-        return model ? { ...session, model } : { ...session, model: null, error: 'binding' }
+        if (!session.selection || session.requestId) return session
+        const selection = refreshSelection(session.selection, action.options)
+        return selection ? { ...session, selection } : { ...session, selection: null, error: 'binding' }
       })
     case 'submit':
       return { ...state, sessions: [action.session, ...state.sessions.filter(s => s.id !== action.session.id)] }
@@ -85,7 +96,7 @@ export function chatReducer(state: ChatState, action: Action): ChatState {
           return {
             ...session,
             requestId: null,
-            model: !result.ok && result.error === 'binding' ? null : session.model,
+            selection: !result.ok && result.error === 'binding' ? null : session.selection,
             draft: session.messages.at(-1)!.content,
             error: result.ok ? 'empty' : result.error
           }

@@ -6,7 +6,7 @@ import { model } from './chatOptions.fixture'
 import type { ChatSession } from './types'
 
 const sessions: ChatSession[] = ['Retrieval baseline', 'Compare prompts'].map((title, index) => ({
-  id: String(index), updatedAt: 100, draft: '', model: null, requestId: null,
+  id: String(index), updatedAt: 100, draft: '', selection: null, requestId: null,
   messages: [{ id: 'first', role: 'user', content: title }],
   details: index === 0 ? { category: 'Experiment', title, subtasks: [] } : undefined
 }))
