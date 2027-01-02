@@ -14,11 +14,17 @@ export type ChatMessage =
   | { id: string; role: 'user'; content: string }
   | { id: string; role: 'assistant'; content: string; modelName: string; truncated?: boolean }
 
+export type ChatSelection = {
+  model: ChatOption
+  // Omitted for a binding without levels. Only an explicit Default sets null.
+  effort?: string | null
+}
+
 export type ChatSession = {
   id: string
   updatedAt: number
   draft: string
-  model: ChatOption | null
+  selection: ChatSelection | null
   requestId: string | null
   error?: ChatError
   messages: readonly ChatMessage[]

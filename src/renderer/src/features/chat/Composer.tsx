@@ -2,6 +2,7 @@ import { ArrowUp } from 'lucide-react'
 import { useRef, type Ref } from 'react'
 import type { ChatClient, ChatOption } from '../../../../shared/chat'
 import { ModelPicker } from './ModelPicker'
+import type { ChatSelection } from './types'
 import styles from './Composer.module.css'
 
 type Props = {
@@ -11,8 +12,9 @@ type Props = {
   isFollowUp: boolean
   client: ChatClient
   sessionId: string | null
-  model: ChatOption | null
-  onSelectModel: (model: ChatOption) => void
+  selection: ChatSelection | null
+  onSelectModel: (selection: ChatSelection) => void
+  onPickingChange: (picking: boolean) => void
   onRefreshModels: (options: ChatOption[]) => void
   needsSelection: boolean
   waiting: boolean
@@ -21,12 +23,12 @@ type Props = {
 }
 
 export function Composer({
-  inputRef, draft, onChange, isFollowUp, client, sessionId, model, onSelectModel, onRefreshModels,
+  inputRef, draft, onChange, isFollowUp, client, sessionId, selection, onSelectModel, onRefreshModels, onPickingChange,
   needsSelection, waiting, busy, onSend
 }: Props) {
   const composing = useRef(false)
   const lastSubmit = useRef<{ sessionId: string; time: number } | null>(null)
-  const canSend = Boolean(sessionId && model && draft.trim() && !busy)
+  const canSend = Boolean(sessionId && selection && draft.trim() && !busy)
 
   function submit() {
     if (!sessionId || !canSend) return
@@ -64,7 +66,8 @@ export function Composer({
           sessionId={sessionId}
           client={client}
           disabled={!sessionId || waiting}
-          model={model}
+          selection={selection}
+          onOpenChange={onPickingChange}
           onRefresh={onRefreshModels}
           onSelect={option => {
             lastSubmit.current = null
@@ -77,7 +80,7 @@ export function Composer({
           className={styles.send}
           disabled={!canSend}
           aria-label="Send message"
-          title={busy ? 'Waiting for the local model' : 'Send message (Enter)'}
+          title={waiting ? 'Waiting for the model' : 'Send message (Enter)'}
           onClick={event => { if (event.detail < 2) submit() }}
         >
           <ArrowUp size={17} aria-hidden="true" />

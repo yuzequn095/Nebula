@@ -16,11 +16,18 @@ function validOptionField(value: unknown): value is string {
     (value.length <= limit || Array.from(value).length <= limit)
 }
 
+function validEffort(value: unknown): value is string {
+  return validOptionField(value) && value.trim() === value && value.toLowerCase() !== 'default'
+}
+
 function validRequest(value: unknown): value is ChatRequest {
-  if (!record(value) || Object.keys(value).length !== 2 || !validOptionField(value.bindingId) ||
+  if (!record(value) || !validOptionField(value.bindingId) ||
       !Array.isArray(value.messages) || value.messages.length % 2 !== 1) {
     return false
   }
+  const hasEffort = Object.hasOwn(value, 'effort')
+  if (Object.keys(value).length !== (hasEffort ? 3 : 2) ||
+      (hasEffort && !validEffort(value.effort))) return false
 
   for (const [index, message] of value.messages.entries()) {
     if (!record(message) || Object.keys(message).length !== 2 ||
@@ -49,9 +56,18 @@ function parseResult(op: 'models' | 'send', result: unknown): ChatResult<ChatOpt
       if (!validOptionField(bindingId) || bindings.has(bindingId) ||
           !validOptionField(familyId) || !validOptionField(familyName) ||
           !validOptionField(modelId) || !validOptionField(modelName) ||
-          !validOptionField(serviceId) || !validOptionField(serviceName)) return bridgeError
+          !validOptionField(serviceId) || !validOptionField(serviceName) ||
+          !Array.isArray(entry.supportedEfforts)) return bridgeError
+      const efforts = new Set<string>()
+      for (const effort of entry.supportedEfforts) {
+        if (!validEffort(effort) || efforts.has(effort)) return bridgeError
+        efforts.add(effort)
+      }
       bindings.add(bindingId)
-      options.push({ bindingId, familyId, familyName, modelId, modelName, serviceId, serviceName })
+      options.push({
+        bindingId, familyId, familyName, modelId, modelName, serviceId, serviceName,
+        supportedEfforts: [...efforts]
+      })
     }
     return { ok: true, value: options }
   }
@@ -75,7 +91,8 @@ export function registerChatIpc(ipc: Pick<IpcMain, 'handle'>, script: string) {
     let request
     if (op === 'send') {
       if (args.length !== 1 || !validRequest(payload)) return invalid
-      request = { op, bindingId: payload.bindingId, messages: payload.messages }
+      const { bindingId, messages, effort } = payload
+      request = { op, bindingId, messages, ...(effort === undefined ? {} : { effort }) }
     } else {
       if (args.length !== 0) return invalid
       request = { op }

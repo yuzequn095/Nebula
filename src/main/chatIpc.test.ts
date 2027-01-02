@@ -15,8 +15,12 @@ const option = {
   modelId: 'family/model',
   modelName: 'Model',
   serviceId: 'svc',
-  serviceName: 'Local'
+  serviceName: 'Local',
+  supportedEfforts: ['none', 'low', 'high', 'max']
 }
+const invalidEfforts = [
+  undefined, null, 1, false, {}, ['none'], '', ' ', ' low', 'high\n', 'default', 'DeFaUlT', 'a'.repeat(257)
+]
 const request = { bindingId: option.bindingId, messages: [{ role: 'user', content: '  你好\n' }] }
 const invalid = { ok: false, error: 'invalid' }
 const url = 'file:///app/renderer/index.html'
@@ -116,11 +120,33 @@ it('rejects extra arguments, malformed histories and renderer-supplied options b
     null, {}, { modelId: option.modelId, messages: request.messages },
     { ...request, op: 'send' }, { ...request, modelId: option.modelId },
     { ...request, endpoint: 'private' }, { ...request, serviceId: option.serviceId },
+    { ...request, effort: 'none', reasoning: {} },
+    { ...request, messages: [{ role: 'user', content: 'text', effort: 'high' }] },
     { ...request, messages: [] }, { ...request, messages: Array(1) },
     { ...request, messages: [{ role: 'assistant', content: 'wrong turn' }] },
     { ...request, messages: [{ role: 'user', content: ' ' }] },
     { ...request, messages: [{ role: 'user', content: 'text', id: 'ui' }] }
   ]) expect(await send(event, payload)).toEqual(invalid)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it('forwards only explicit native efforts and omits the key when returning to Default', async () => {
+  const { event, send } = setup()
+  run.mockResolvedValue({ ok: true, value: { content: 'answer' } })
+  for (const effort of ['none', 'high', 'future-MiX', '🛰'.repeat(256)]) {
+    await send(event, { ...request, effort })
+    expect(run.mock.lastCall![1]).toStrictEqual({ op: 'send', ...request, effort })
+  }
+  await send(event, request)
+  expect(run.mock.lastCall![1]).toStrictEqual({ op: 'send', ...request })
+  expect(run).toHaveBeenCalledTimes(5)
+})
+
+it('rejects invalid effort overrides before starting a process', async () => {
+  const { event, send } = setup()
+  for (const effort of invalidEfforts) {
+    expect(await send(event, { ...request, effort })).toEqual(invalid)
+  }
   expect(run).not.toHaveBeenCalled()
 })
 
@@ -141,14 +167,29 @@ it('passes empty and multi-family catalogs in order with only public fields', as
   const { event, models } = setup()
   const entries = [
     option,
-    { ...option, bindingId: 'other', familyId: 'beta', familyName: 'Beta', modelId: 'plain', modelName: 'Second' },
-    { ...option, bindingId: option.bindingId.toLowerCase(), serviceId: 'second', serviceName: 'Remote' }
+    {
+      ...option, bindingId: 'other', familyId: 'beta', familyName: 'Beta', modelId: 'plain',
+      modelName: 'Second', supportedEfforts: []
+    },
+    {
+      ...option, bindingId: option.bindingId.toLowerCase(), serviceId: 'second',
+      serviceName: 'Remote', supportedEfforts: ['future-MiX']
+    }
   ]
   for (const catalog of [[], entries]) {
     run.mockResolvedValueOnce({ ok: true, value: catalog.map(entry => ({
       ...entry, protocol: 'private', serviceModelId: 'private', key: 'private', path: 'private'
     })) })
     expect(await models(event)).toEqual({ ok: true, value: catalog })
+  }
+})
+
+it('rejects an entire catalog with malformed or duplicate native efforts', async () => {
+  const { event, models } = setup()
+  for (const supportedEfforts of [null, 'none', {}, ['low', 'low'], ...invalidEfforts.map(value => [value])]) {
+    const entry = { ...option, bindingId: 'other', supportedEfforts }
+    run.mockResolvedValueOnce({ ok: true, value: [option, entry] })
+    expect(await models(event)).toEqual({ ok: false, error: 'bridge' })
   }
 })
 

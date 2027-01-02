@@ -1,6 +1,8 @@
 """Offline bridge checks using only the Python standard library."""
 
 from dataclasses import dataclass, replace
+from io import BytesIO
+import json
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -29,12 +31,15 @@ class ChatOption:
     model_name: str
     service_id: str
     service_name: str
+    supported_efforts: tuple[str, ...] = ()
 
 
 qwen = ChatOption(
     "qwen3-1.7b-llama-cpp", "qwen/qwen3", "Qwen3", "qwen/qwen3-1.7b", "Qwen3-1.7B", "llama-cpp", "llama.cpp"
 )
-other = ChatOption("Lab:β #2", "F", "Test family", "M", "Example", "S", "Offline fixture")
+other = ChatOption(
+    "Lab:β #2", "F", "Test family", "M", "Example", "S", "Offline fixture", ("none", "low", "high", "max")
+)
 
 
 class BridgeTest(unittest.TestCase):
@@ -66,6 +71,7 @@ class BridgeTest(unittest.TestCase):
                 "bindingId": "qwen3-1.7b-llama-cpp", "familyId": "qwen/qwen3", "familyName": "Qwen3",
                 "modelId": "qwen/qwen3-1.7b", "modelName": "Qwen3-1.7B",
                 "serviceId": "llama-cpp", "serviceName": "llama.cpp",
+                "supportedEfforts": [],
             }]
         })
         self.module.Gateway.assert_called_once_with()
@@ -78,10 +84,11 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(self.handle({"op": "models"}), {"ok": True, "value": []})
         catalog = self.handle({"op": "models"})["value"]
         self.assertEqual([item["bindingId"] for item in catalog], [other.binding_id, "New", qwen.binding_id])
+        self.assertEqual(catalog[0]["supportedEfforts"], ["none", "low", "high", "max"])
         self.assertEqual(self.handle({"op": "models"})["value"], [{**catalog[1], "modelName": "Renamed"}])
         self.chat.assert_not_called()
 
-    def test_exact_history_and_binding(self):
+    def test_default_omits_effort_and_preserves_exact_history_and_binding(self):
         self.list_options.return_value = (replace(other, model_name="Renamed"), qwen)
         self.chat.return_value = SimpleNamespace(content="答复\n", finish_reason="length")
         self.assertEqual(self.handle(self.request), {
@@ -97,6 +104,53 @@ class BridgeTest(unittest.TestCase):
                 {"role": "user", "content": "再问一次。"},
             ],
         )
+
+    def test_native_effort_reaches_chat_unchanged_then_default_omits_it(self):
+        self.chat.return_value = SimpleNamespace(content="Done")
+        for effort in ("none", "high", "Future:β"):
+            with self.subTest(effort=effort):
+                self.list_options.return_value = (replace(other, supported_efforts=(effort,)),)
+                self.chat.reset_mock()
+                self.assertTrue(self.handle(dict(self.request, effort=effort))["ok"])
+                self.chat.assert_called_once_with(
+                    binding_id=other.binding_id, messages=self.request["messages"], effort=effort
+                )
+        self.chat.reset_mock()
+        self.assertTrue(self.handle(self.request)["ok"])
+        self.chat.assert_called_once_with(binding_id=other.binding_id, messages=self.request["messages"])
+
+    def test_missing_and_empty_efforts_use_the_old_call(self):
+        legacy = SimpleNamespace(**vars(other))
+        del legacy.supported_efforts
+        self.chat.return_value = SimpleNamespace(content="Done")
+        for option in (legacy, replace(other, supported_efforts=())):
+            self.list_options.return_value = (option,)
+            self.assertEqual(self.handle({"op": "models"})["value"][0]["supportedEfforts"], [])
+            self.chat.reset_mock()
+            self.assertTrue(self.handle(self.request)["ok"])
+            self.chat.assert_called_once_with(binding_id=other.binding_id, messages=self.request["messages"])
+            self.assertEqual(self.handle(dict(self.request, effort="none"))["error"], "binding")
+            self.chat.assert_called_once()
+
+    def test_effort_must_still_match_the_selected_binding(self):
+        self.assertIn("high", self.handle({"op": "models"})["value"][0]["supportedEfforts"])
+        self.list_options.return_value = (replace(other, supported_efforts=("low",)), replace(other, binding_id="B"))
+        for effort in ("none", "high", "LOW"):
+            self.assertEqual(self.handle(dict(self.request, effort=effort))["error"], "binding")
+        self.chat.assert_not_called()
+
+    def test_type_error_never_retries_without_effort(self):
+        self.chat.side_effect = TypeError("private details")
+        stdin = SimpleNamespace(buffer=BytesIO(json.dumps(dict(self.request, effort="high")).encode()))
+        with (
+            patch.object(bridge, "load_gateway", return_value=self.module),
+            patch.dict("sys.modules", httpx=httpx),
+            patch("sys.stdin", stdin),
+        ):
+            self.assertEqual(bridge.main(), {"ok": False, "error": "bridge"})
+        self.module.Gateway.assert_called_once_with()
+        self.list_options.assert_called_once_with()
+        self.chat.assert_called_once_with(binding_id=other.binding_id, messages=self.request["messages"], effort="high")
 
     def test_finish_reason_can_be_absent_or_null(self):
         for reply in (SimpleNamespace(content="Done"), SimpleNamespace(content="Done", finish_reason=None)):
@@ -139,6 +193,20 @@ class BridgeTest(unittest.TestCase):
                     self.assertEqual(self.handle(request), {"ok": False, "error": "bridge"})
         self.chat.assert_not_called()
 
+    def test_rejects_invalid_effort_values_and_catalogs(self):
+        invalid = (None, [], {}, 123, "", "  ", " high", "high\n", "default", "DeFaULt", "x" * 257)
+        for effort in invalid:
+            with self.subTest(effort=effort):
+                self.assertEqual(self.handle(dict(self.request, effort=effort))["error"], "invalid")
+        self.module.Gateway.assert_not_called()
+        catalogs = [None, "high", ["high"], ("high", "high"), *((value,) for value in invalid)]
+        for efforts in catalogs:
+            with self.subTest(efforts=efforts):
+                self.list_options.return_value = (replace(other, supported_efforts=efforts),)
+                for request in ({"op": "models"}, self.request):
+                    self.assertEqual(self.handle(request), {"ok": False, "error": "bridge"})
+        self.chat.assert_not_called()
+
     def test_older_gateway_without_chat_options_never_sends(self):
         del self.gateway.list_chat_options
         for request in ({"op": "models"}, self.request):
@@ -150,7 +218,10 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(self.handle(dict(self.request, bindingId=binding_id))["error"], "invalid")
         for request in (
             {"op": "models", "path": "other"},
+            {"op": "models", "effort": "high"},
             {"op": "send", "modelId": other.model_id, "messages": self.request["messages"]},
+            dict(self.request, effort="high", reasoning={}),
+            dict(self.request, messages=[{"role": "user", "content": "text", "effort": "high"}]),
             dict(self.request, modelId=other.model_id),
             dict(self.request, messages=[]),
             dict(self.request, messages=[{"role": "user", "content": "  "}]),

@@ -1,13 +1,14 @@
-import { useReducer, useRef } from 'react'
+import { useReducer, useRef, useState } from 'react'
 import type { ChatClient, ChatOption, ChatReply, ChatResult } from '../../../../shared/chat'
 import { chatReducer, groupSessions, initialState, prepareTurn } from './sessions'
-import type { ChatSession } from './types'
+import type { ChatSelection, ChatSession } from './types'
 
 export function useChatSessions(sessions: readonly ChatSession[], client: ChatClient) {
   const [state, dispatch] = useReducer(chatReducer, sessions, initialState)
   const input = useRef<HTMLTextAreaElement>(null)
   const inFlight = useRef(false)
-  const busy = state.sessions.some(session => session.requestId !== null)
+  const [picking, setPicking] = useState(false)
+  const busy = picking || state.sessions.some(session => session.requestId !== null)
   const selected = state.sessions.find(session => session.id === state.selectedId)
   const changeDraft = (value: string) => dispatch({ type: 'draft', value })
 
@@ -34,6 +35,7 @@ export function useChatSessions(sessions: readonly ChatSession[], client: ChatCl
   return {
     send,
     busy,
+    setPicking,
     selected,
     selectedId: state.selectedId,
     groups: groupSessions(state.sessions, Date.now()),
@@ -48,10 +50,10 @@ export function useChatSessions(sessions: readonly ChatSession[], client: ChatCl
     draft: selected?.draft ?? state.welcomeDraft,
     changeDraft,
     refreshModels(options: ChatOption[]) {
-      if (selected?.model) dispatch({ type: 'refresh', sessionId: selected.id, options })
+      if (selected?.selection) dispatch({ type: 'refresh', sessionId: selected.id, options })
     },
-    chooseModel(model: ChatOption) {
-      dispatch({ type: 'model', model })
+    chooseModel(selection: ChatSelection) {
+      dispatch({ type: 'model', selection })
       input.current?.focus()
     },
     choosePrompt(prompt: string) {

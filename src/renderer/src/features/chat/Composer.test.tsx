@@ -11,7 +11,8 @@ it('renders in isolation with a controlled draft and disabled sending', async ()
     draft="Sample draft" onChange={onChange} isFollowUp
     onSend={vi.fn()} waiting={false} busy={false}
     needsSelection={false} onRefreshModels={vi.fn()}
-    client={{ listModels: vi.fn(), send: vi.fn() }} sessionId={null} model={null} onSelectModel={vi.fn()}
+    client={{ listModels: vi.fn(), send: vi.fn() }} sessionId={null} selection={null}
+    onSelectModel={vi.fn()} onPickingChange={vi.fn()}
   />)
 
   const input = screen.getByRole('textbox', { name: 'Message draft' })
@@ -29,14 +30,15 @@ it('sends from Enter and the button, ignoring IME confirmation, repeats and Shif
   const props = {
     draft: '你好', onChange: vi.fn(), isFollowUp: false, client: { listModels: vi.fn(), send: vi.fn() },
     sessionId: 'a', onSelectModel: vi.fn(), onRefreshModels: vi.fn(), needsSelection: false,
-    waiting: false, busy: false, onSend
+    waiting: false, busy: false, onSend, onPickingChange: vi.fn()
   }
-  const { rerender } = render(<Composer {...props} model={null} />)
+  const { rerender } = render(<Composer {...props} selection={null} />)
   const send = screen.getByRole('button', { name: 'Send message' })
   expect(send).toBeDisabled()
-  rerender(<Composer {...props} model={model} draft="  " />)
+  const selection = { model }
+  rerender(<Composer {...props} selection={selection} draft="  " />)
   expect(send).toBeDisabled()
-  rerender(<Composer {...props} model={model} />)
+  rerender(<Composer {...props} selection={selection} />)
   const input = screen.getByRole('textbox')
   fireEvent.compositionStart(input)
   fireEvent.keyDown(input, { key: 'Enter' })

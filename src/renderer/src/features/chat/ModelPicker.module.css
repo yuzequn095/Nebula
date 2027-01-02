@@ -1,4 +1,6 @@
 .picker {
+  display: flex;
+  align-items: center;
   min-width: 0;
   margin-left: -5px;
 }
@@ -18,7 +20,13 @@
 }
 
 .trigger {
+  min-width: 0;
   max-width: 100%;
+}
+
+.level {
+  flex: none;
+  max-width: 48%;
 }
 
 .trigger span {
@@ -82,6 +90,39 @@
   padding-block: 6px;
   text-align: left;
   overflow-wrap: anywhere;
+}
+
+.effort {
+  width: 230px;
+  max-height: min(340px, 60vh);
+}
+
+.effort .back {
+  justify-content: flex-start;
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.back span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.back strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.effort small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .notice {

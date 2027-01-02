@@ -28,6 +28,10 @@ def valid_field(value):
     return isinstance(value, str) and len(value) <= 256 and bool(value.strip())
 
 
+def valid_effort(value):
+    return valid_field(value) and value == value.strip() and value.casefold() != "default"
+
+
 def chat_options(entries):
     if not isinstance(entries, tuple):
         return None
@@ -46,6 +50,14 @@ def chat_options(entries):
             return None
         if option["bindingId"] in options:
             return None
+        efforts = getattr(entry, "supported_efforts", ())
+        if (
+            not isinstance(efforts, tuple)
+            or not all(valid_effort(value) for value in efforts)
+            or len(set(efforts)) != len(efforts)
+        ):
+            return None
+        option["supportedEfforts"] = list(efforts)
         options[option["bindingId"]] = option
     return options
 
@@ -61,11 +73,14 @@ def valid_history(messages):
     )
 
 
-def send(gateway, binding_id, messages):
+def send(gateway, binding_id, messages, effort):
     import httpx
 
     try:
-        reply = gateway.chat(binding_id=binding_id, messages=messages)
+        if effort is None:
+            reply = gateway.chat(binding_id=binding_id, messages=messages)
+        else:
+            reply = gateway.chat(binding_id=binding_id, messages=messages, effort=effort)
     except httpx.TimeoutException:
         return failure("timeout")
     except httpx.HTTPStatusError as error:
@@ -100,10 +115,11 @@ def handle(request):
     if request != {"op": "models"}:
         if (
             not isinstance(request, dict)
-            or request.keys() != {"op", "bindingId", "messages"}
+            or request.keys() - {"effort"} != {"op", "bindingId", "messages"}
             or request["op"] != "send"
             or not valid_field(request["bindingId"])
             or not valid_history(request["messages"])
+            or ("effort" in request and not valid_effort(request["effort"]))
         ):
             return failure("invalid")
         binding_id = request["bindingId"]
@@ -117,9 +133,11 @@ def handle(request):
             return failure("bridge")
         if binding_id is None:
             return {"ok": True, "value": list(options.values())}
-        if binding_id not in options:
+        option = options.get(binding_id)
+        effort = request.get("effort")
+        if option is None or (effort is not None and effort not in option["supportedEfforts"]):
             return failure("binding")
-        return send(gateway, binding_id, request["messages"])
+        return send(gateway, binding_id, request["messages"], effort)
     except (ImportError, OSError):
         return failure("configuration")
     except ValueError:

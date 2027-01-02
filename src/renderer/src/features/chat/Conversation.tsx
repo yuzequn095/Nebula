@@ -47,7 +47,7 @@ export function Conversation({ session, detailsOpen, onToggleDetails, onRetry, b
             )}
           </article>
         ))}
-        {session.requestId && <div role="status" className={styles.status}>Waiting for {session.model?.modelName}…</div>}
+        {session.requestId && <div role="status" className={styles.status}>Waiting for {session.selection?.model.modelName}…</div>}
         {session.error && session.error !== 'binding' && (
           <div role="alert" className={styles.error}>
             {errorMessage[session.error]}

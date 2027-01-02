@@ -6,11 +6,13 @@ export type ChatOption = {
   modelName: string
   serviceId: string
   serviceName: string
+  supportedEfforts: string[]
 }
 
 export type ChatRequest = {
   bindingId: string
   messages: { role: 'user' | 'assistant'; content: string }[]
+  effort?: string
 }
 export type ChatReply = { content: string; finish_reason?: string | null }
 

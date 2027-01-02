@@ -72,6 +72,8 @@
 }
 
 .send:disabled {
+  /* Dismissing the picker on blur can re-enable Send before pointerup. */
+  pointer-events: none;
   opacity: 0.48;
 }
 

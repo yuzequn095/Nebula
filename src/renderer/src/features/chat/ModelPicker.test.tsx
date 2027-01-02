@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import type { ChatClient } from '../../../../shared/chat'
 import { ModelPicker } from './ModelPicker'
-import { model, other, sibling } from './chatOptions.fixture'
+import { deepseek, model, other, sibling } from './chatOptions.fixture'
 
 function setup() {
   const user = userEvent.setup()
@@ -11,7 +11,7 @@ function setup() {
   const client = { listModels, send: vi.fn<ChatClient['send']>() }
   const onSelect = vi.fn()
   render(
-    <ModelPicker client={client} sessionId="a" model={null} disabled={false}
+    <ModelPicker client={client} sessionId="a" selection={null} disabled={false} onOpenChange={vi.fn()}
       onSelect={onSelect} onRefresh={vi.fn()} />
   )
   const trigger = screen.getByRole('button', { name: 'Select model' })
@@ -26,7 +26,7 @@ it('requires a specific model even when the catalog has only one option', async 
   await user.click(family)
   expect(onSelect).not.toHaveBeenCalled()
   await user.click(screen.getByRole('menuitem', { name: model.modelName }))
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(model)
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model })
   expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   expect(client.send).not.toHaveBeenCalled()
 })
@@ -46,7 +46,46 @@ it('returns focus on Escape and supports keyboard selection through both levels'
   await user.keyboard('{Enter}')
   await screen.findByRole('menuitem', { name: model.familyName })
   await user.keyboard('{ArrowRight}{Enter}')
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(model)
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model })
+})
+
+it('asks for confirmation, lists only native levels in order and cancels a first choice', async () => {
+  const { user, client, onSelect, trigger } = setup()
+  client.listModels.mockResolvedValue({ ok: true, value: [deepseek] })
+  await user.click(trigger)
+  await user.click(await screen.findByRole('menuitem', { name: deepseek.familyName }))
+  await user.click(screen.getByRole('menuitem', { name: deepseek.modelName }))
+  const menu = within(screen.getByRole('menu', { name: 'Effort' }))
+  expect(menu.getAllByRole('menuitem').map(item => item.getAttribute('aria-label')))
+    .toEqual(['Default', 'None (Off)', 'Low', 'High', 'Max'])
+  const first = menu.getByRole('menuitem', { name: 'Default' })
+  expect(first).toHaveFocus()
+  expect(first).toHaveAccessibleDescription('Use the service default')
+  expect(first).toHaveAttribute('aria-current', 'false')
+  await user.keyboard('{Escape}')
+  expect(trigger).toHaveFocus()
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(onSelect).not.toHaveBeenCalled()
+  expect(client.send).not.toHaveBeenCalled()
+})
+
+it('offers Default even for one native level, restores focus on Back and preserves its exact value', async () => {
+  const { user, client, onSelect, trigger } = setup()
+  const single = { ...sibling, supportedEfforts: ['Native+β'] }
+  client.listModels.mockResolvedValue({ ok: true, value: [model, single] })
+  await user.click(trigger)
+  await screen.findByRole('menuitem', { name: model.familyName })
+  await user.keyboard('{ArrowRight}{ArrowDown}{ArrowRight}')
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2)
+  expect(screen.getByRole('menuitem', { name: 'Default' })).toHaveFocus()
+  await user.keyboard('{ArrowLeft}')
+  expect(screen.getByRole('menuitem', { name: single.modelName })).toHaveFocus()
+  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Back to models' }))
+  expect(screen.getByRole('menuitem', { name: single.modelName })).toHaveFocus()
+  expect(onSelect).not.toHaveBeenCalled()
+  await user.keyboard('{Enter}{ArrowDown}{Enter}')
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model: single, effort: 'Native+β' })
 })
 
 it('retries a failed lookup on demand and dismisses on outside click', async () => {
@@ -90,7 +129,7 @@ it('navigates siblings with wraparound and distinguishes equal names by ID', asy
   await user.keyboard('{ArrowUp}')
   expect(items[1]).toHaveFocus()
   await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(second)
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model: second })
 })
 
 it('groups families in first-seen order and returns focus to the expanded family', async () => {
@@ -108,7 +147,7 @@ it('groups families in first-seen order and returns focus to the expanded family
   expect(families[1]).toHaveFocus()
   expect(onSelect).not.toHaveBeenCalled()
   await user.keyboard('{Enter}{Enter}')
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(other)
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model: other })
 })
 
 it('uses family IDs even for equal display labels and discovers new options on reopen', async () => {
@@ -124,7 +163,7 @@ it('uses family IDs even for equal display labels and discovers new options on r
   await user.click(families[1])
   expect(screen.queryByRole('menuitem', { name: model.modelName })).toBeNull()
   await user.click(screen.getByRole('menuitem', { name: added.modelName }))
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(added)
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith({ model: added })
   expect(client.listModels).toHaveBeenCalledTimes(2)
 })
 

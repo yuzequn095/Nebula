@@ -32,21 +32,27 @@ $env:NEBULA_PYTHON = py -3.10 -c "import sys; print(sys.executable)"
 
 ### Discover options offline
 
-Choose **New → Chat** (Ctrl+N or ⌘N opens the menu), then **Select model → Qwen3 → Qwen3-1.7B** for the example registration. Reopen the picker to refresh after changing registrations in Daedalus. Each lookup reads the registered chat bindings offline without contacting services or reading credentials. A listed option does not guarantee service availability or access.
+Choose **New → Chat** (Ctrl+N or ⌘N opens the menu), then **Select model → Family → Model**. Reopen the picker to refresh after changing registrations in Daedalus. Each lookup reads the registered chat bindings offline without contacting services or reading credentials. A listed option does not guarantee service availability or access.
 
-The picker groups options by family ID and displays the registered family and model names. Each chat keeps its chosen binding ID across renames. If a binding disappears, Nebula keeps the history and draft and asks you to select again. Choosing a replacement does not send any messages.
+### Choose effort
+
+If the binding offers reasoning levels, the picker opens **Effort**. Confirm a choice each time you select a model, even when reselecting the same one. The first item has keyboard focus until you move it. Only a click or keyboard activation confirms a choice.
+
+- **Default** follows the service default. Nebula omits `effort` entirely.
+- **None (Off)** turns reasoning off by sending `"none"`. It appears only when the binding supports it.
+- Other levels come from the binding in the order declared by Gateway. Nebula sends the exact native value for each request.
+
+Click the current effort beside the model to change just that setting. Left Arrow returns to the previous level. Escape or a click outside cancels and keeps the last valid choice. Switching chats discards any unconfirmed choice. If a binding or a chosen native level disappears, Nebula keeps the history and draft and asks you to select again.
+
+Manual levels require a Gateway that exposes `ChatOption.supported_efforts` and accepts the optional `effort` keyword on `Gateway.chat`. A binding with no levels, including one from an older Gateway without this attribute, is ready as soon as you select the model. The effort control stays hidden and the bridge uses the original two-argument call.
 
 ### Send a message
 
-The selected service must be ready. For the local Qwen example, reuse the running llama.cpp server or, with port 9931 free, start it separately.
+The selected service must be ready and accessible to Daedalus. See the Gateway guide above for service setup. Nebula does not start or stop the model service.
 
-```powershell
-llama serve -hf Qwen/Qwen3-1.7B-GGUF:Q8_0 --host 127.0.0.1 --port 9931 --alias qwen3-local --ctx-size 4096 --parallel 1
-```
+Enter sends and Shift+Enter adds a line. Choosing a model or effort never sends a message. Changing models in the same chat keeps the full conversation. Your next send includes the completed turns and the new message, with effort applied only to that request. Start a new chat for a separate history.
 
-Wait for `/health` to report `ok` and `/v1/models` to show the Q8_0 model loaded with alias `qwen3-local`. Nebula does not start or stop the model service.
-
-Enter sends and Shift+Enter adds a line. The bridge checks the binding against the current options on the same Gateway instance before sending the completed turns and the new message once. Only one send runs at a time. Replies are non-streaming text and keep their original model names. Chats, drafts and choices stay in window memory and clear on reload or restart.
+The bridge checks the binding and any explicit effort against fresh options on the same Gateway instance before sending once. Only one send runs at a time. Replies are non-streaming text and keep their original model names. Each chat retains its own draft and confirmed choice in window memory until reload or restart.
 
 ## Project references
 
