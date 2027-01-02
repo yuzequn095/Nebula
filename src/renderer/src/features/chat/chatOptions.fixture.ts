@@ -7,7 +7,8 @@ export const model: ChatOption = {
   modelId: 'qwen/qwen3-1.7b',
   modelName: 'Qwen3-1.7B',
   serviceId: 'llama-cpp',
-  serviceName: 'llama.cpp'
+  serviceName: 'llama.cpp',
+  supportedEfforts: []
 }
 
 export const sibling: ChatOption = {
@@ -21,5 +22,6 @@ export const other: ChatOption = {
   modelId: 'example/local',
   modelName: 'Local',
   serviceId: 'demo',
-  serviceName: 'Test runner'
+  serviceName: 'Test runner',
+  supportedEfforts: []
 }

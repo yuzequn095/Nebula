@@ -23,8 +23,13 @@ it('passes the binding request through the two existing chat channels', async ()
     messages: [{ role: 'user' as const, content: 'Hello' }]
   }
   await chat.listModels()
+  await chat.send({ ...request, effort: 'none' })
   await chat.send(request)
-  expect(invoke.mock.calls).toEqual([['chat:models'], ['chat:send', request]])
+  expect(invoke.mock.calls).toStrictEqual([
+    ['chat:models'],
+    ['chat:send', { ...request, effort: 'none' }],
+    ['chat:send', request]
+  ])
 })
 
 it('does not expose the bridge in subframes', async () => {
